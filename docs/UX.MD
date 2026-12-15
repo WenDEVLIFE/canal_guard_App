@@ -38,7 +38,7 @@ Rules that keep it at three taps:
 2. Sign-in screen. Email, password, *Forgot password* opens the reset email flow.
 3. Successful sign-in → claims read → `role != worker` refuses with "This account is not a
    worker account."
-4. Assigned canals download once, cached. Home renders from cache offline.
+4. Assigned investigations download once, cached. Home renders task snapshots from cache offline.
 5. No onboarding carousel, no permission requests at launch. Camera permission is asked
    the first time the Camera screen opens; location only when a scan is saved.
 

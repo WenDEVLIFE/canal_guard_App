@@ -79,7 +79,7 @@ Centred column, max width 400dp, vertical padding 24dp. Fields use outline style
 
 ```
 App bar: worker name (title 24)          sync pill right
-Assigned canals                           meta 14, "12 canals assigned"
+Assigned work                             meta 14, active task count
 [ Damage | Waste ]  segmented            44dp
 [ Scan canal ]  primary                  56dp
 Recent                                  section 20/600

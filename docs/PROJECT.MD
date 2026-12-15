@@ -20,7 +20,7 @@ leave the device.
 | Local record store, offline by default | Cloud inference, server-side scoring |
 | Sync of record metadata only | Photo upload, storage buckets |
 | English + Tagalog UI | Self-registration, password reset by the app |
-| Assigned canal list (downloaded) | Canal creation or editing on the phone |
+| Assigned investigation list (downloaded) | Location or assignment creation/editing on the phone |
 
 Non-goals that are also safety rules: the app does not certify structural safety, does
 not estimate hydraulic capacity, and does not issue repair specifications.
@@ -50,7 +50,7 @@ mobile/android/
     core/l10n/         LocaleController — AppCompatDelegate.setApplicationLocales
     core/location/     LocationGate — per-scan permission, opt-in
     auth/              SignInScreen, AuthRepository, RoleGate
-    canal/             CanalRepository (cached assigned-canals list)
+    assignments/       AssignmentRepository (cached task-scoped location snapshots)
     capture/           CameraScreen, CaptureController
     inference/         Letterbox, Detector, Nms, ModelRegistry, ModelLifecycle
     assessment/        Kotlin port of `src/assessment/condition_assessment.py`
@@ -92,14 +92,16 @@ granted location for that scan.
 
 - Email + password only. The admin provisions accounts; there is no sign-up screen.
 - `worker_id` is the Firebase UID, taken from `FirebaseAuth.currentUser.uid`.
-- Role and canal assignment come from custom claims `{ role, canal_ids }`, refreshed on
-  sign-in and on `getIdToken(true)` after a 403.
+- Role comes from the custom `role` claim, refreshed on sign-in and on
+  `getIdToken(true)` after a 403. Active investigation assignments come from the
+  worker-scoped Firestore query and carry their own approved location snapshot.
 - A worker with `role != "worker"` is refused at `RoleGate`, before Home renders.
 - Session persists after the first successful sign-in, so a device that goes offline
   for days keeps working. Sign-out requires a network round-trip; if it fails, clear
   local data anyway and report it.
-- Firestore rules are the enforcement point: create only with own UID and a `canal_id`
-  in the claim; read only own records.
+- Firestore rules are the enforcement point: workers read only investigations assigned
+  to their UID, cannot read `locations`, and create inspections only when the linked
+  investigation is active, assigned to them, and has the same `location_id`.
 
 ## 7. Offline behaviour
 
