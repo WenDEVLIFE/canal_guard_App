@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "381272122466",
+    "project_id": "canalguard-83330",
+    "storage_bucket": "canalguard-83330.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:381272122466:android:b4328ced756651d2415d3b",
+        "android_client_info": {
+          "package_name": "com.wendev.canalguard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAk0ynMTKv0tA_Rd-nBvaodA4YgAiO1hgc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

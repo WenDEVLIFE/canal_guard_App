@@ -4,8 +4,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
-import java.util.UUID
 
 data class LocationSnapshot(
     val name: String,
@@ -101,17 +101,46 @@ class AssignmentRepository(
         else -> 4
     }
 
-    suspend fun saveInvestigation(assignment: Assignment) {
+    suspend fun saveInvestigation(
+        assignment: Assignment,
+        inspectionId: String,
+        note: String,
+    ) {
         val uid = auth.currentUser?.uid ?: error("Sign in before saving an investigation.")
-        val inspectionId = UUID.randomUUID().toString()
-        firestore.collection("inspections").document(inspectionId).set(
-            mapOf(
-                "worker_id" to uid,
-                "investigation_id" to assignment.id,
-                "location_id" to assignment.locationId,
-                "captured_at" to Timestamp.now(),
-                "sync_state" to "pending",
-            ),
+        val task = firestore.collection("investigations").document(assignment.id)
+        task.set(
+            mapOf("status" to "in_progress", "worker_started_at" to Timestamp.now()),
+            SetOptions.merge(),
         ).await()
+        val inspection = firestore.collection("inspections").document(inspectionId)
+        val existing = try {
+            inspection.get(Source.DEFAULT).await()
+        } catch (_: Exception) {
+            inspection.get(Source.CACHE).await()
+        }
+        val submittedAt = Timestamp.now()
+        if (!existing.exists()) {
+            firestore.runBatch { batch ->
+                batch.set(inspection, mapOf(
+                    "worker_id" to uid,
+                    "investigation_id" to assignment.id,
+                    "location_id" to assignment.locationId,
+                    "captured_at" to submittedAt,
+                    "worker_note" to note.trim().ifBlank { null },
+                    "sync_state" to "pending",
+                ))
+                batch.update(task, mapOf(
+                    "status" to "submitted",
+                    "last_inspection_id" to inspectionId,
+                    "worker_submitted_at" to submittedAt,
+                ))
+            }.await()
+        } else {
+            task.update(mapOf(
+                "status" to "submitted",
+                "last_inspection_id" to inspectionId,
+                "worker_submitted_at" to submittedAt,
+            )).await()
+        }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import com.wendev.canalguard.assignments.WrongRoleException
 import com.wendev.canalguard.firebase.FirebaseConfig
 import com.wendev.canalguard.ui.theme.CanalGuardTheme
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,15 +116,15 @@ private fun WorkerApp(configured: Boolean) {
                 assignment = current.assignment,
                 message = message,
                 onBack = { screen = AppScreen.Detail(current.assignment) },
-                onSave = {
+                onSave = { inspectionId, note ->
                     repository?.let { repo ->
                         scope.launch {
                             try {
-                                repo.saveInvestigation(current.assignment)
-                                message = "Investigation saved with its assignment and location link."
+                                repo.saveInvestigation(current.assignment, inspectionId, note)
+                                message = "Investigation queued with its assignment, location, and note."
                                 screen = AppScreen.Assignments
                             } catch (_: Exception) {
-                                message = "Could not save this investigation. It stays available to retry."
+                                message = "Could not sync this investigation. Retry when connected; its ID is preserved."
                             }
                         }
                     }
@@ -211,7 +213,15 @@ private fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, o
 }
 
 @Composable
-private fun ScanContextScreen(assignment: Assignment, message: String?, onBack: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier) {
+private fun ScanContextScreen(
+    assignment: Assignment,
+    message: String?,
+    onBack: () -> Unit,
+    onSave: (inspectionId: String, note: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val inspectionId = rememberSaveable { UUID.randomUUID().toString() }
+    var note by rememberSaveable { mutableStateOf("") }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(onClick = onBack) { Text("Back to assignment") }
         Text("New investigation", style = MaterialTheme.typography.headlineMedium)
@@ -219,7 +229,14 @@ private fun ScanContextScreen(assignment: Assignment, message: String?, onBack: 
         Text("location_id: ${assignment.locationId}")
         Text("investigation_id: ${assignment.id}")
         Text("Camera and detector modules will attach their result to this context.")
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("Worker note") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 3,
+        )
         message?.let { Text(it) }
-        Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text("Save investigation") }
+        Button(onClick = { onSave(inspectionId, note) }, modifier = Modifier.fillMaxWidth()) { Text("Save investigation") }
     }
 }
