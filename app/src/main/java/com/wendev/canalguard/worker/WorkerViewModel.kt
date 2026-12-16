@@ -7,7 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.wendev.canalguard.assignments.Assignment
 import com.wendev.canalguard.assignments.AssignmentRepository
-import com.wendev.canalguard.assignments.WrongRoleException
+import com.wendev.canalguard.assignments.WorkerAccessException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,7 +74,7 @@ class WorkerViewModel(
                     },
                 )
             }
-        } catch (error: WrongRoleException) {
+        } catch (error: WorkerAccessException) {
             _uiState.update {
                 it.copy(
                     screen = WorkerScreen.SignIn,
@@ -102,7 +102,7 @@ class WorkerViewModel(
         viewModelScope.launch {
             try {
                 repo.signIn(trimmedEmail, password)
-            } catch (error: WrongRoleException) {
+            } catch (error: WorkerAccessException) {
                 _uiState.update {
                     it.copy(
                         isSigningIn = false,

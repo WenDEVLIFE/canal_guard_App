@@ -1,0 +1,68 @@
+# Firebase integration
+
+This document is the Android worker client's reference for the Firebase context shared with the web admin dashboard (`E:\web_projects\canalguard_website`).
+
+## Shared Firebase context
+
+| Item | Value |
+|---|---|
+| Hosted test project | `canalguard-83330`, database `(default)` |
+| Android package | `com.wendev.canalguard` |
+| Android config | `app/google-services.json` (gitignored, never commit) |
+| Web admin project | Same hosted test project `canalguard-83330` |
+| Web local emulator | `demo-canalguard` (Auth `127.0.0.1:9099`, Firestore `8080`, UI `4000`; `.env.example` only, no `.env.local` checked in) |
+
+Android currently ships the hosted-test config from `app/google-services.json` and has no emulator switch. To test locally end to end, point both clients at the same Firebase project or emulator configuration. Never commit `google-services.json`, service-account JSON, or API keys. See the web docs `docs/firebase-environments.md` for provisioning and environment details.
+
+## Account and role contract
+
+- The web admin provisions accounts through `POST/PATCH /api/admin/users`: it creates the Firebase Auth email/password account, sets the custom claim `role` (`worker`, or `admin` only when `FIREBASE_ALLOW_ADMIN_GRANT=true`), and writes `users/{uid}` with `{ uid, email, name, role, enabled, created_at }`.
+- Disabling an account sets Firebase Auth `disabled` and the profile's `enabled: false`.
+- The web dashboard accepts admins only. The Android app accepts workers only.
+- Worker gate (`AssignmentRepository.ensureWorkerAccess`): `users/{uid}` must exist, `enabled` must not be `false`, and the role must resolve to `worker` from the custom claim or the profile. An `admin` claim or `admin` profile is rejected even if the other source says `worker`; a non-worker/missing role in both is rejected.
+- Failures:
+  - Missing profile or non-worker/admin: `WrongRoleException` — "This account is not a worker account."
+  - Profile disabled: `WorkerDisabledException` — "This worker account is disabled. Contact your supervisor."
+  - Both extend `WorkerAccessException`, which `WorkerViewModel` catches to display `error.message`.
+- Sign-in (`AssignmentRepository.signIn`): email/password sign-in, force token refresh `getIdToken(true)`, read `users/{uid}` with `Source.DEFAULT`, run the gate. Any failure after Auth sign-in signs out (`auth.signOut()`) and rethrows so no half-session remains.
+- There is no sign-up, password reset, or provisioning surface in the app.
+
+## Session behaviour
+
+- Firebase Auth persistence keeps the signed-in session across restarts.
+- `restoreSession`: reads the cached token role with `getIdToken(false)` (failure tolerated as `null`) and reads `users/{uid}` with `Source.DEFAULT`. If the profile snapshot is available, the worker gate runs and any failure signs out and rethrows. If the profile is unavailable (offline/no cache), the persisted session is allowed only when the cached token role is `null` or `"worker"`; a non-null non-worker role signs out and throws `WrongRoleException`.
+- `signOut`: bounded network round-trip (`withTimeoutOrNull(5_000)` refresh token) is attempted, then local `auth.signOut()` and best-effort Firestore `clearPersistence()` always run. The return value reports whether the remote round-trip was reached; `WorkerViewModel.signOut` shows a different alert when the server could not be reached.
+- Failure reporting is via `WorkerUiState.message` and `WorkerUiState.alert`; no WorkManager retry is used today.
+
+## Firestore contract
+
+- Active assignment query: `investigations` where `assignee_uid == currentUser.uid` and `status in ["open", "in_progress"]`, read with `Source.DEFAULT` and falling back to `Source.CACHE` (setting the cached flag).
+- Documents map to `Assignment` using `location_snapshot` (`name`, `site_type`, `directions`, optional `canal_id`, `canal_name`, `latitude`, `longitude`), plus `location_id`, `work`, `instructions`, `priority`, `due_date` (or `dueDate`), and `status`.
+- Worker task transitions: `open` → `in_progress` on save (`worker_started_at`); `in_progress` → `submitted` in the same batch as the inspection (`last_inspection_id`, `worker_submitted_at`), tied to the matching inspection (`getAfter` in rules).
+- Inspection payload written by `AssignmentRepository.saveInvestigation` to `inspections/{inspectionId}`: `worker_id`, `investigation_id`, `location_id`, `captured_at`, `worker_note` (nullable), `sync_state: "pending"`. Existing inspection documents are not overwritten.
+- Rules and indexes are owned by the web repo: `firestore.rules` and `firestore.indexes.json` (deployed to `canalguard-83330` via `firebase.local.json`).
+
+## Initialization flow
+
+`MainActivity.onCreate` → `installSplashScreen()` → `FirebaseConfig.initialize(this)` (auto-init from `google-services.json`, otherwise `BuildConfig.FIREBASE_*` fallback from `local.properties`/environment; returns `configured = false` if nothing is available) → `WorkerViewModel.factory(configured)` → `WorkerApp` collecting `uiState` with `collectAsStateWithLifecycle()`.
+
+## State management
+
+`WorkerViewModel` exposes a single `WorkerUiState` via `StateFlow`:
+
+| Field | Purpose |
+|---|---|
+| `configured` | Firebase initialization succeeded |
+| `screen` | `WorkerScreen`: `Loading`, `SignIn`, `Assignments`, `Detail(assignment)`, `Scan(assignment)` |
+| `assignments` | Active assignments for the signed-in worker |
+| `message` | Inline status/error copy for the current screen |
+| `showingCachedAssignments` | Assignments came from Firestore cache |
+| `isSigningIn` / `isSigningOut` | Loading flags for sign-in and sign-out controls |
+| `alert` | `WorkerAlert(title, message)` shown in `CanalGuardAlertDialog` |
+
+Actions: `signIn`, `signOut`, `dismissAlert`, `refreshAssignments`, `openAssignment`, `backToAssignments`, `startScan`, `backToDetail`, `saveInvestigation`; `restoreSession` runs internally when a stored session exists. Sign-in and sign-out set alerts on completion (including the offline sign-out warning), and `CanalGuardAlertDialog` is rendered from `state.alert`.
+
+## Related references
+
+- Web repo: `docs/firebase-environments.md`, `docs/field-app-assignments.md` (§10 worker client session/state), `firestore.rules`, `firestore.indexes.json`.
+- Android: `docs/PROJECT.MD` §6/§11, `docs/task.md`.

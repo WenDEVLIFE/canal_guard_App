@@ -34,7 +34,8 @@ not estimate hydraulic capacity, and does not issue repair specifications.
 | Inference | LiteRT, `com.google.ai.edge.litert:litert:2.3.0` |
 | Models | TFLite from `WenDEVLIFE/canalguard-ai`, `*_dynamic_int8.tflite` preferred |
 | Camera | CameraX (`ImageCapture` stills, `Preview` for framing) |
-| Auth | Firebase Auth, email + password |
+| Auth | Firebase Auth, email + password — shared project `canalguard-83330`; worker-only mobile gate over `users/{uid}` profile + custom claim, admins rejected |
+| State | `WorkerViewModel` + `StateFlow` (`WorkerUiState`), collected with `collectAsStateWithLifecycle` |
 | Remote data | Cloud Firestore, offline persistence enabled |
 | Local records | Room, plus the app's private files dir for JPEGs |
 | i18n | `res/values/strings.xml`, `res/values-fil/strings.xml`, `res/xml/locale_config.xml` |
@@ -44,20 +45,19 @@ Never ship `*_full_integer_quant.tflite` — see `docs/MODELS.md` §2.
 ## 4. Module map
 
 ```
-mobile/android/
-  app/src/main/java/ph/canalguard/
-    core/theme/        Theme.kt  — ColorScheme + Typography, the only colour source
-    core/l10n/         LocaleController — AppCompatDelegate.setApplicationLocales
-    core/location/     LocationGate — per-scan permission, opt-in
-    auth/              SignInScreen, AuthRepository, RoleGate
-    assignments/       AssignmentRepository (cached task-scoped location snapshots)
-    capture/           CameraScreen, CaptureController
-    inference/         Letterbox, Detector, Nms, ModelRegistry, ModelLifecycle
-    assessment/        Kotlin port of `src/assessment/condition_assessment.py`
-    result/            ResultScreen, NoteSheet, SaveUseCase
-    records/           RecordsScreen, RecordDetailScreen, Room DAO
-    sync/              SyncWorker (WorkManager), SyncQueue, SyncStatus
+app/src/main/java/com/wendev/canalguard/
+  MainActivity.kt      splash → FirebaseConfig.initialize → WorkerViewModel → WorkerApp
+  firebase/            FirebaseConfig.kt — google-services auto-init + BuildConfig fallback
+  worker/              WorkerViewModel.kt — WorkerUiState, WorkerScreen, WorkerAlert, actions
+  assignments/         AssignmentRepository.kt, AssignListScreen.kt — task query, worker gate, inspection write
+  features/auth/       AuthScreen.kt — sign-in UI
+  features/scan/       ScanContextScreen.kt — scan context + note + save
+  ui/theme/            Theme, Color, Type, Tokens — the only colour source
+  ui/components/       Logo, Text, TextFields, Buttons, AppBar, AlertDialog, Card, Rows, etc.
+  ui/previews/         PreviewFixtures, ComponentPreviews, PreviewSurface
 ```
+
+Planned modules (not yet implemented): `capture/` (CameraX), `inference/` (LiteRT, letterbox, NMS, model lifecycle), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue).
 
 `assessment/` is a port, not a rewrite of the rules. Status, severity, action and
 recommendation text must match the Python engine verbatim, because the contract in
@@ -90,18 +90,31 @@ granted location for that scan.
 
 ## 6. Auth model
 
-- Email + password only. The admin provisions accounts; there is no sign-up screen.
+- Email + password only. The web admin provisions accounts through the shared
+  Firebase project `canalguard-83330`; there is no sign-up or password reset on the phone.
 - `worker_id` is the Firebase UID, taken from `FirebaseAuth.currentUser.uid`.
-- Role comes from the custom `role` claim, refreshed on sign-in and on
-  `getIdToken(true)` after a 403. Active investigation assignments come from the
-  worker-scoped Firestore query and carry their own approved location snapshot.
-- A worker with `role != "worker"` is refused at `RoleGate`, before Home renders.
-- Session persists after the first successful sign-in, so a device that goes offline
-  for days keeps working. Sign-out requires a network round-trip; if it fails, clear
-  local data anyway and report it.
-- Firestore rules are the enforcement point: workers read only investigations assigned
-  to their UID, cannot read `locations`, and create inspections only when the linked
-  investigation is active, assigned to them, and has the same `location_id`.
+- Worker-only gate (`AssignmentRepository.ensureWorkerAccess`, enforced in `signIn` and
+  `restoreSession`): `users/{uid}` must exist, `enabled` must not be `false`, and the role
+  must be `worker` from the custom claim or the profile. An `admin` claim or profile is
+  rejected; a non-worker/missing role in both is rejected too. Disabled accounts get
+  "This worker account is disabled. Contact your supervisor."; others get
+  "This account is not a worker account." Any failed check after Auth sign-in calls
+  `auth.signOut()`, so no half-session remains.
+- On sign-in the token is force-refreshed with `getIdToken(true)` and the profile is read
+  from Firestore; worker reads and the optional 403 refresh retry remain a follow-up.
+- Session persists in Firebase Auth so an offline device keeps working.
+  `restoreSession` is offline-tolerant: when `users/{uid}` is unavailable it allows the
+  stored session only if the cached token role is absent or `worker`; otherwise it signs
+  out. Sign-out does a bounded network round-trip, then always clears local Auth and
+  clears Firestore persistence; the UI reports whether the server was reached.
+- UI state and loading flags live in `WorkerViewModel` as `WorkerUiState` on a
+  `StateFlow`, collected with `collectAsStateWithLifecycle`; alerts use
+  `CanalGuardAlertDialog`.
+- Firestore rules (owned by the web repo `firestore.rules`) are the enforcement point:
+  workers read only their own `investigations` and `inspections`, cannot read
+  `locations`/`canals`/`alerts`/`admin_audit`, and may transition tasks
+  `open` → `in_progress` → `submitted` only when tied to a matching inspection.
+- See `docs/FIREBASE.md` for the shared context, account contract, and state table.
 
 ## 7. Offline behaviour
 
@@ -150,21 +163,17 @@ Model files are not in Git (`docs/MODELS.md` §5). The build downloads them and 
 ## 11. Build and run
 
 ```bash
-cd mobile/android
+# from the repo root (Android Gradle project)
+./gradlew.bat :app:assembleDebug --console=plain
 
-# debug build (uses the checked-out model files under app/src/main/assets/models/)
-./gradlew :app:assembleDebug
-
-# install on the connected device
-./gradlew :app:installDebug
+# install on the connected device/emulator
+./gradlew.bat :app:installDebug
 
 # unit tests only; no instrumentation in v1
-./gradlew :app:testDebugUnitTest
+./gradlew.bat :app:testDebugUnitTest
 
 # release bundle
-./gradlew :app:bundleRelease
+./gradlew.bat :app:bundleRelease
 ```
 
-`assembleDebug` requires `google-services.json`; the build fails without it. Do not
-commit that file. Model assets are fetched by `app/download_models.ps1` and verified with
-`Get-FileHash -Algorithm SHA256` before Gradle packages them.
+`app/google-services.json` points at hosted test project `canalguard-83330` for package `com.wendev.canalguard`; it is gitignored and must never be committed. Without it, `FirebaseConfig.initialize` falls back to `BuildConfig.FIREBASE_*` values from `local.properties` or environment properties (`FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`, optional storage/sender). Model assets are handled by `app/download_models.ps1` and verified with `Get-FileHash -Algorithm SHA256` before Gradle packages them. See `docs/FIREBASE.md` for the shared Firebase context and contract.

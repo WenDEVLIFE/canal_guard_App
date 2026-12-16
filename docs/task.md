@@ -1,13 +1,13 @@
 # CanalGuard App — Task Tracker
 
 **Last Updated**: 2026-12-16  
-**Status**: Implementation In Progress — theme, component library, sign-in/role check, and assignment list/detail flows are implemented; camera, records, Room sync, and AI inference remain.
+**Status**: Implementation In Progress — theme, component library, shared Firebase context, worker-only auth gate, ViewModel state management, and assignment list/detail/scan-context flows are implemented; camera, records, Room sync, and AI inference remain.
 
 ## Overview
 
 This task tracker organizes implementation work across three domains: **UI (Jetpack Compose)**, **Backend (Firebase/Room)**, and **AI Integration (TFLite inference)**. Each domain has independent progress tracking with shared dependencies.
 
-**Current verification**: `gradlew :app:compileDebugKotlin` passes. Full app install/build still depends on Firebase configuration (`local.properties` / environment properties or `google-services.json`).
+**Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes. On the emulator, a cold start with cleared app data shows the Sign in screen (no Firebase configuration warning) and a cold start with a persisted session restores the cached assignments offline; real worker sign-in/sign-out still needs a worker account. See `docs/FIREBASE.md` for the shared Firebase contract.
 
 ---
 
@@ -74,11 +74,24 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 
 ## 🔧 Backend — Firebase + Room Implementation
 
+### 0. Shared Firebase Context & State Management
+- [x] Shared hosted test Firebase context documented (`canalguard-83330`, package `com.wendev.canalguard`, `app/google-services.json` gitignored) in `docs/FIREBASE.md` — same project as the web admin dashboard
+- [x] Worker-only profile/claim/`enabled` gate aligned with the web admin provisioning contract (`AssignmentRepository.ensureWorkerAccess`; admins, missing profiles, and disabled workers rejected; sign-in signs out on failure)
+- [x] `WorkerViewModel` StateFlow state management (`WorkerUiState`, `WorkerScreen`, `WorkerAlert`, `collectAsStateWithLifecycle`)
+- [x] Sign-in loading state (`isSigningIn`) and disabled form/button handling
+- [x] Sign-out loading state (`isSigningOut`) with disabled controls
+- [x] Success/failure alerts after login and logout rendered through `CanalGuardAlertDialog`
+
+**Dependencies**: docs/PROJECT.MD §6 Auth model, docs/FIREBASE.md  
+**Blocked By**: None
+
+---
+
 ### 1. Auth & Role Gate
 - [x] Firebase Auth integration (email/password) — `AssignmentRepository.signIn`, `FirebaseConfig`, and `SignInScreen`
-- [x] Custom role claim validation on sign-in — reads `getIdToken(true).claims["role"]` with Firestore user fallback and rejects non-workers via `WrongRoleException`
-- [ ] `RoleGate` intercepts all navigation before app renders — sign-in rejects non-workers before loading assignments, but no standalone `RoleGate` or persisted-session restore gate exists
-- [ ] Sign-out via WorkManager with network retry
+- [x] Custom role claim validation on sign-in — force-refreshes `getIdToken(true)`, reads `users/{uid}` via `Source.DEFAULT`, and enforces the worker-only gate in `ensureWorkerAccess` (profile must exist, `enabled != false`, role `worker` via claim or profile; admin rejected) with `WrongRoleException` / `WorkerDisabledException`; any post-sign-in failure signs out
+- [x] `RoleGate`/session restore gate intercepts all navigation before the app shell — `WorkerViewModel.restoreSession` + `AssignmentRepository.restoreSession` validate the persisted Firebase session with the same worker-only profile/claim/enabled gate before showing assignments; offline with no profile keeps the session only when the cached token role is absent or `worker`; failures sign out and return to Sign in
+- [x] Sign-out in `AssignmentRepository.signOut`/`WorkerViewModel.signOut` — bounded network round-trip (5 s token refresh), then unconditional local `auth.signOut()` and best-effort Firestore `clearPersistence()`, with success/offline-revocation alerts reporting whether the server was reached (WorkManager retry remains an optional future extension)
 
 **Dependencies**: docs/PROJECT.MD §6 Auth model  
 **Blocked By**: None  
@@ -181,7 +194,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 2. Error Recovery & Offline Handling
-- [x] Catch Firebase auth exceptions at sign-in — `MainActivity` handles `WrongRoleException` and generic sign-in failures with user-facing messages
+- [x] Catch Firebase auth exceptions at sign-in — `WorkerViewModel` handles `WorkerAccessException` (wrong role, missing profile, disabled worker) and generic sign-in failures with user-facing messages
 - [ ] Show "Connect once to sign in" on offline launch — generic sign-in error copy is used; no offline-specific banner
 - [ ] Handle token expiry gracefully (scans still save, sync defers)
 - [ ] Report sync failure without blocking app — current investigation-save catch shows a retry message, but no sync queue exists yet
@@ -210,7 +223,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 4. **Implement inference pipeline** — lifecycle → letterbox → detection → NMS
 5. **Build Result and Records screens** — wire severity/metric/coverage components, notes, and local record detail
 6. **Build Room database and SyncWorker** — offline-first record storage, sync queue, photo storage, and deletion policy
-7. **Complete auth and session flow** — RoleGate/session restore, offline launch copy, and WorkManager sign-out
+7. **Finish auth polish** — offline "Connect once to sign in" copy, token-expiry/403 refresh-and-retry handling for Firestore reads, and optional WorkManager retry for offline sign-out reporting
 8. **Align SDK configuration and add tests** — reconcile `compileSdk`/`targetSdk` with the spec, and add unit/integration coverage
 
 ## Dependencies Between Domains
@@ -233,4 +246,4 @@ graph TD
 
 ---
 
-*Updated on 2026-12-16 to reflect implemented theme and component library, Firebase auth, assignment flows, and remaining camera/records/Room/inference work.*
+*Updated on 2026-12-16 to reflect the shared Firebase context, worker-only auth/session gate, ViewModel state management, and remaining camera/records/Room/inference work.*
