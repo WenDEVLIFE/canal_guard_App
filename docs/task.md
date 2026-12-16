@@ -1,39 +1,55 @@
 # CanalGuard App — Task Tracker
 
-**Last Updated**: 2026-12-15  
-**Status**: Planning Phase → UI Implementation Required
+**Last Updated**: 2026-12-16  
+**Status**: Implementation In Progress — theme, component library, sign-in/role check, and assignment list/detail flows are implemented; camera, records, Room sync, and AI inference remain.
 
 ## Overview
 
 This task tracker organizes implementation work across three domains: **UI (Jetpack Compose)**, **Backend (Firebase/Room)**, and **AI Integration (TFLite inference)**. Each domain has independent progress tracking with shared dependencies.
+
+**Current verification**: `gradlew :app:compileDebugKotlin` passes. Full app install/build still depends on Firebase configuration (`local.properties` / environment properties or `google-services.json`).
 
 ---
 
 ## 📱 UI — Jetpack Compose Implementation
 
 ### 1. Core Theme & Typography
-- [ ] Implement `Material3` theme tokens in `Theme.kt`
-- [ ] Define color scheme: danger (damage), warning (waste), neutral (metal/other)
-- [ ] Set typography scale with proper weight hierarchy
+- [x] Implement `Material3` theme tokens in `Theme.kt`
+- [x] Define color scheme: danger (damage), warning (waste), neutral (metal/other)
+- [x] Set typography scale with proper weight hierarchy
+- [x] Add spacing, radius, and shape tokens in `ui/theme/Tokens.kt` and wire shapes into the theme
+- [x] Document the type scale and Material 3 mapping in `docs/TYPOGRAHY.MD`
 
 **Dependencies**: None  
 **Blocked By**: None  
 
 ---
 
-### 2. Camera Preview & Capture Screen
+### 2. UI Component Library
+- [x] Build reusable components in `ui/components/`: logo, text fields, buttons, top app bar, severity chip, metric tile, coverage bar, mode segmented control, sync pill, filter chip, camera controls, note/record rows, and card
+- [x] Document the component catalog in `docs/COMPONENTS.md`
+
+**Dependencies**: Core Theme & Typography  
+**Blocked By**: None  
+
+---
+
+### 3. Camera Preview & Capture Screen
 - [ ] Implement `CameraScreen` with ImageCapture stills
 - [ ] Permission dialog for CAMERA permission request
 - [ ] Framing overlay (optional, for worker guidance)
 - [ ] Photo capture button with success state feedback
 
-**Dependencies**: Docs/PROJECT.MD §8 Model lifecycle  
+*Note: camera control primitives (`CanalGuardShutter`, `CanalGuardTorchToggle`, `CanalGuardFramingHint`, `CanalGuardCameraModeBanner`) exist in the component library, but the screen and CameraX integration are not implemented yet.*
+
+**Dependencies**: docs/PROJECT.MD §8 Model lifecycle  
 **Blocked By**: None  
 
 ---
 
-### 3. Assignment & Records List Screens
-- [ ] `AssignmentsScreen` — LazyColumn of investigation cards
+### 4. Assignment & Records List Screens
+- [x] `AssignmentListScreen` — LazyColumn of investigation cards
+- [x] `AssignmentDetailScreen` — assignment and location snapshot details with Start scan action
 - [ ] `RecordDetailScreen` — Photo + assessment view
 - [ ] Search/filter UI (canal ID, date range)
 - [ ] Offline indicator ("N pending records")
@@ -43,11 +59,13 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 
 ---
 
-### 4. Result & Assessment Display
+### 5. Result & Assessment Display
 - [ ] `ResultScreen` — Show severity, recommendation, action
 - [ ] Visual encoding (icons for damage/waste/metal)
 - [ ] NPS-style feedback collection form
 - [ ] Save to local Room database
+
+*Note: `CanalGuardSeverityChip`, `CanalGuardMetricTile`, and `CanalGuardCoverageBar` are available for the Result screen.*
 
 **Dependencies**: docs/PROJECT.MD §5 Data flow  
 **Blocked By**: None  
@@ -57,9 +75,9 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ## 🔧 Backend — Firebase + Room Implementation
 
 ### 1. Auth & Role Gate
-- [ ] Firebase Auth integration (email/password)
-- [ ] Custom role claim validation on sign-in
-- [ ] `RoleGate` intercepts all navigation before app renders
+- [x] Firebase Auth integration (email/password) — `AssignmentRepository.signIn`, `FirebaseConfig`, and `SignInScreen`
+- [x] Custom role claim validation on sign-in — reads `getIdToken(true).claims["role"]` with Firestore user fallback and rejects non-workers via `WrongRoleException`
+- [ ] `RoleGate` intercepts all navigation before app renders — sign-in rejects non-workers before loading assignments, but no standalone `RoleGate` or persisted-session restore gate exists
 - [ ] Sign-out via WorkManager with network retry
 
 **Dependencies**: docs/PROJECT.MD §6 Auth model  
@@ -68,9 +86,9 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 2. Assignment Repository (Firestore)
-- [ ] Query active investigations by worker_id
-- [ ] Load assigned locations per scan session
-- [ ] Cache assignments offline in Room
+- [x] Query active investigations for the signed-in worker (`assignee_uid`, status `open` / `in_progress`)
+- [x] Load assigned location snapshots with assignments
+- [ ] Cache assignments offline in Room — current implementation uses Firestore `Source.CACHE` fallback, not Room
 - [ ] Handle expired tokens gracefully
 
 **Dependencies**: docs/PROJECT.MD §5 Data flow  
@@ -83,7 +101,9 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 - [ ] Insert assessment into Room immediately (offline-first)
 - [ ] `SyncWorker` drains queue of up to 10 records per batch
 - [ ] Firestore sync on network availability
-- [ ] Handle duplicates (idempotent writes)
+- [x] Duplicate inspection ids do not overwrite the existing Firestore inspection (`saveInvestigation` checks existence by inspection id)
+
+*Note: `saveInvestigation` currently writes the inspection directly to Firestore and updates the parent investigation status; the Room store and WorkManager sync queue are still pending.*
 
 **Dependencies**: docs/PROJECT.MD §7 Offline behaviour  
 **Blocked By**: None  
@@ -150,10 +170,10 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ## 🔗 Shared Cross-Module Tasks
 
 ### 1. Manifest & Permissions
-- [ ] Declare CAMERA permission in `AndroidManifest.xml`
+- [ ] Declare CAMERA permission in `AndroidManifest.xml` (currently only INTERNET is declared)
 - [ ] Request permission on first camera access
 - [ ] Handle grant/deny states gracefully
-- [ ] Exclude TFLite files from Git (`.gitignore`)
+- [ ] Exclude TFLite files from Git (`.gitignore` currently has no TFLite/model asset rule)
 
 **Dependencies**: All UI and AI tasks  
 **Blocked By**: None  
@@ -161,10 +181,10 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 2. Error Recovery & Offline Handling
-- [ ] Catch Firebase auth exceptions at sign-in
-- [ ] Show "Connect once to sign in" on offline launch
+- [x] Catch Firebase auth exceptions at sign-in — `MainActivity` handles `WrongRoleException` and generic sign-in failures with user-facing messages
+- [ ] Show "Connect once to sign in" on offline launch — generic sign-in error copy is used; no offline-specific banner
 - [ ] Handle token expiry gracefully (scans still save, sync defers)
-- [ ] Report sync failure without blocking app
+- [ ] Report sync failure without blocking app — current investigation-save catch shows a retry message, but no sync queue exists yet
 
 **Dependencies**: Backend tasks  
 **Blocked By**: None  
@@ -172,9 +192,9 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 3. Build Configuration & Testing
-- [ ] Set `compileSdk 35`, `minSdk 26` in build.gradle.kts
-- [ ] Disable release optimization for debugging
-- [ ] Unit tests: permission flow, letterbox conversion, NMS logic
+- [ ] Set `compileSdk 35`, `minSdk 26` in build.gradle.kts — `minSdk 26` is set, but the project currently uses `compileSdk`/`targetSdk` 37 while `docs/PROJECT.MD` specifies 35
+- [x] Disable release optimization for debugging (`release { optimization { enable = false } }`)
+- [ ] Unit tests: permission flow, letterbox conversion, NMS logic (only the template test exists)
 - [ ] Integration test: camera capture → inference → assessment
 
 **Dependencies**: UI and AI tasks  
@@ -184,14 +204,14 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 
 ## Next Steps (Priority Order)
 
-1. **Start with UI theme** — establish color/typography foundation
-2. **Implement CameraScreen** — get preview + capture working
-3. **Set up Firebase Auth** — worker can sign in before model runs
-4. **Port assessment rules** — Kotlin must match Python engine verbatim
-5. **Export TFLite int8** — run `Skill-TFLite-Export` skill first
-6. **Implement inference pipeline** — integrate letterbox → detection → NMS
-7. **Build Room database** — persist records offline-first
-8. **Wire Firebase sync** — batch queue drain on network
+1. **Implement CameraScreen** — CameraX preview + still capture using the existing camera component primitives
+2. **Export TFLite int8** — run the `Skill-TFLite-Export` skill first; bundle model assets and exclude them from Git
+3. **Port assessment rules** — Kotlin must match the Python engine verbatim
+4. **Implement inference pipeline** — lifecycle → letterbox → detection → NMS
+5. **Build Result and Records screens** — wire severity/metric/coverage components, notes, and local record detail
+6. **Build Room database and SyncWorker** — offline-first record storage, sync queue, photo storage, and deletion policy
+7. **Complete auth and session flow** — RoleGate/session restore, offline launch copy, and WorkManager sign-out
+8. **Align SDK configuration and add tests** — reconcile `compileSdk`/`targetSdk` with the spec, and add unit/integration coverage
 
 ## Dependencies Between Domains
 
@@ -213,5 +233,4 @@ graph TD
 
 ---
 
-*Generated by CanalGuard AI Orchestrator on 2026-12-15*  
-*Next sync: Review gate completion → Skill resolution check*
+*Updated on 2026-12-16 to reflect implemented theme and component library, Firebase auth, assignment flows, and remaining camera/records/Room/inference work.*

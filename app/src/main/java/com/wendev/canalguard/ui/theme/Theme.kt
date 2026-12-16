@@ -1,58 +1,67 @@
 package com.wendev.canalguard.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+// Single fixed light brand palette from docs/UI.MD §1.
+private val CanalGuardColorScheme = lightColorScheme(
+    primary = Ink,
+    onPrimary = Surface,
+    primaryContainer = Ink,
+    onPrimaryContainer = Surface,
+    inversePrimary = WaterInk,
+    secondary = WaterInk,
+    onSecondary = Surface,
+    secondaryContainer = Ink,
+    onSecondaryContainer = Surface,
+    tertiary = WaterInk,
+    onTertiary = Surface,
+    tertiaryContainer = Paper,
+    onTertiaryContainer = Ink,
+    background = Paper,
+    onBackground = Ink,
+    surface = Surface,
+    onSurface = Ink,
+    surfaceVariant = Surface,
+    onSurfaceVariant = InkMuted,
+    surfaceTint = Surface,
+    inverseSurface = Ink,
+    inverseOnSurface = Surface,
+    error = Severe,
+    onError = Surface,
+    errorContainer = SevereTint,
+    onErrorContainer = Severe,
+    outline = Line,
+    outlineVariant = Line,
+    scrim = Ink,
+    surfaceBright = Surface,
+    surfaceDim = Paper,
+    surfaceContainerLowest = Surface,
+    surfaceContainerLow = Surface,
+    surfaceContainer = Surface,
+    surfaceContainerHigh = Surface,
+    surfaceContainerHighest = Surface,
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+val LocalCanalGuardColors = staticCompositionLocalOf { LightCanalGuardColors }
 
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
+val MaterialTheme.canalGuardColors: CanalGuardColors
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalCanalGuardColors.current
 
 @Composable
-fun CanalGuardTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+fun CanalGuardTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalCanalGuardColors provides LightCanalGuardColors) {
+        MaterialTheme(
+            colorScheme = CanalGuardColorScheme,
+            typography = CanalGuardTypography,
+            shapes = CanalGuardShapes,
+            content = content,
+        )
     }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
 }

@@ -6,29 +6,86 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Set of Material typography styles to start with
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+// Platform fallbacks until bundled Inter and IBM Plex Mono font resources are added.
+private val CanalGuardSans = FontFamily.SansSerif
+private val CanalGuardMono = FontFamily.Monospace
+
+// Typography scale from docs/UI.MD; see docs/TYPOGRAHY.MD.
+object CanalGuardTextStyles {
+    val display = TextStyle(
+        fontFamily = CanalGuardSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 40.sp,
+    )
+
+    val title = TextStyle(
+        fontFamily = CanalGuardSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
+    )
+
+    val section = TextStyle(
+        fontFamily = CanalGuardSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
+    )
+
+    val body = TextStyle(
+        fontFamily = CanalGuardSans,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
     )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+
+    val meta = TextStyle(
+        fontFamily = CanalGuardSans,
         fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
     )
-    */
+
+    val caption = TextStyle(
+        fontFamily = CanalGuardSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+    )
+
+    val numericLarge = TextStyle(
+        fontFamily = CanalGuardMono,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 40.sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    // Mono meta for coverage percentage and canal count; tabular figures.
+    val numericMeta = TextStyle(
+        fontFamily = CanalGuardMono,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontFeatureSettings = "tnum",
+    )
+}
+
+val CanalGuardTypography = Typography(
+    displayLarge = CanalGuardTextStyles.display,
+    displayMedium = CanalGuardTextStyles.display,
+    displaySmall = CanalGuardTextStyles.title,
+    headlineLarge = CanalGuardTextStyles.display,
+    headlineMedium = CanalGuardTextStyles.title,
+    headlineSmall = CanalGuardTextStyles.section,
+    titleLarge = CanalGuardTextStyles.title,
+    titleMedium = CanalGuardTextStyles.section,
+    titleSmall = CanalGuardTextStyles.body.copy(fontWeight = FontWeight.SemiBold),
+    bodyLarge = CanalGuardTextStyles.body,
+    bodyMedium = CanalGuardTextStyles.meta,
+    bodySmall = CanalGuardTextStyles.caption,
+    labelLarge = CanalGuardTextStyles.section,
+    labelMedium = CanalGuardTextStyles.meta,
+    labelSmall = CanalGuardTextStyles.caption,
 )

@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">CanalGuard</string>
+    <string name="mode_damage">Damage</string>
+    <string name="mode_waste">Waste</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="shutter_description">Take photo</string>
+    <string name="torch_on">Torch on</string>
+    <string name="torch_off">Torch off</string>
+    <string name="severity_semantics">Severity, %1$s</string>
 </resources>
