@@ -8,4 +8,8 @@
     <string name="torch_on">Torch on</string>
     <string name="torch_off">Torch off</string>
     <string name="severity_semantics">Severity, %1$s</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_records">Records</string>
+    <string name="nav_settings">Settings</string>
 </resources>

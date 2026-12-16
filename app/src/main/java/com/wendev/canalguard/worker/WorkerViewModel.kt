@@ -18,6 +18,9 @@ sealed interface WorkerScreen {
     data object Loading : WorkerScreen
     data object SignIn : WorkerScreen
     data object Assignments : WorkerScreen
+    data object ScanEntry : WorkerScreen
+    data object Records : WorkerScreen
+    data object Settings : WorkerScreen
     data class Detail(val assignment: Assignment) : WorkerScreen
     data class Scan(val assignment: Assignment) : WorkerScreen
 }
@@ -227,6 +230,42 @@ class WorkerViewModel(
 
     fun backToAssignments() {
         _uiState.update { it.copy(screen = WorkerScreen.Assignments) }
+    }
+
+    fun openHome() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.Assignments,
+                message = null,
+            )
+        }
+    }
+
+    fun openScanTab() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.ScanEntry,
+                message = null,
+            )
+        }
+    }
+
+    fun openRecords() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.Records,
+                message = null,
+            )
+        }
+    }
+
+    fun openSettings() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.Settings,
+                message = null,
+            )
+        }
     }
 
     fun startScan(assignment: Assignment) {
