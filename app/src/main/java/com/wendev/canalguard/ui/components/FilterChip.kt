@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +20,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 /**
@@ -59,9 +57,8 @@ fun CanalGuardFilterChip(
                 .padding(horizontal = CanalGuardSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            CanalGuardMetaText(
                 text = label,
-                style = CanalGuardTextStyles.meta,
                 color = if (selected) colors.surface else colors.ink,
                 maxLines = 1,
                 softWrap = false,

@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,8 +30,11 @@ import androidx.compose.ui.unit.sp
 import com.wendev.canalguard.R
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.core.SolarIcon
+import io.github.wolfeleo2.solaricons.linear.Flashlight
+import io.github.wolfeleo2.solaricons.linear.FlashlightOn
 
 /**
  * 72dp camera shutter: 4dp ink ring (line when disabled) and a 56dp surface
@@ -82,8 +83,9 @@ fun CanalGuardShutter(
 }
 
 /**
- * 48dp torch toggle: filled ink disc with surface glyph when on, outline disc
- * with ink glyph when off. TalkBack label defaults to "Torch on" / "Torch off".
+ * 48dp torch toggle: filled ink disc with surface flashlight icon when on,
+ * outline disc with ink icon when off. TalkBack label defaults to
+ * "Torch on" / "Torch off".
  */
 @Composable
 fun CanalGuardTorchToggle(
@@ -107,24 +109,12 @@ fun CanalGuardTorchToggle(
             .semantics { this.contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(
-            modifier = Modifier
-                .size(24.dp)
-                .clearAndSetSemantics {},
-        ) {
-            val w = size.width
-            val h = size.height
-            val bolt = Path().apply {
-                moveTo(w * 0.60f, h * 0.05f)
-                lineTo(w * 0.22f, h * 0.56f)
-                lineTo(w * 0.46f, h * 0.56f)
-                lineTo(w * 0.38f, h * 0.95f)
-                lineTo(w * 0.78f, h * 0.42f)
-                lineTo(w * 0.54f, h * 0.42f)
-                close()
-            }
-            drawPath(path = bolt, color = glyphColor)
-        }
+        SolarIcon(
+            icon = if (torchOn) SolarIcons.Linear.FlashlightOn else SolarIcons.Linear.Flashlight,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            primaryColor = glyphColor,
+        )
     }
 }
 
@@ -145,9 +135,8 @@ fun CanalGuardFramingHint(
                 vertical = CanalGuardSpacing.xs,
             ),
     ) {
-        Text(
+        CanalGuardBodyText(
             text = text,
-            style = CanalGuardTextStyles.body,
             color = colors.ink,
         )
     }
@@ -173,15 +162,13 @@ fun CanalGuardCameraModeBanner(
             .background(colors.ink),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        CanalGuardMetaText(
             text = label.uppercase(),
-            style = CanalGuardTextStyles.meta.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp,
-            ),
             color = colors.surface,
             maxLines = 1,
             softWrap = false,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp,
         )
     }
 }

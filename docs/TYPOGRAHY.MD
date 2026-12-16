@@ -31,6 +31,26 @@ from `docs/UI.MD`. Styles are exposed as `CanalGuardTextStyles` and mapped into
   `FontFamily.SansSerif` / `FontFamily.Monospace`. Replace those aliases with the bundled
   `FontFamily` resources once the fonts are added.
 
+## Text components
+
+`ui/components/Text.kt` exposes role-specific composables that replace raw
+Material 3 `Text` across the UI. Each accepts `text`, `modifier`, `color`
+(role default shown below), `maxLines`, `overflow`, `textAlign`, and `softWrap`.
+Display, Title, and Section apply `heading()` semantics automatically.
+
+| Composable | Style | Default color | Notes |
+|---|---|---|---|
+| `CanalGuardDisplayText` | `display` | `ink` | Heading semantics |
+| `CanalGuardTitleText` | `title` | `ink` | Heading semantics |
+| `CanalGuardSectionText` | `section` | `ink` | Heading semantics |
+| `CanalGuardBodyText` | `body` | `ink` | Optional `textDecoration` for underlined inline actions |
+| `CanalGuardMetaText` | `meta` | `inkMuted` | Optional `fontWeight` and `letterSpacing` overrides (e.g. camera mode banner) |
+| `CanalGuardCaptionText` | `caption` | `inkMuted` | |
+| `CanalGuardNumericLargeText` | `numericLarge` | `ink` | Mono + `tnum`; `maxLines = 1`, `softWrap = false` by default |
+| `CanalGuardNumericMetaText` | `numericMeta` | `ink` | Mono + `tnum`; `maxLines = 1`, `softWrap = false` by default |
+
+Rule: UI code uses these components instead of raw Material `Text`.
+
 ## Material 3 slot mapping
 
 `CanalGuardTypography` maps the scale onto Material 3 `Typography` slots so existing
@@ -53,5 +73,7 @@ from `docs/UI.MD`. Styles are exposed as `CanalGuardTextStyles` and mapped into
 | `labelMedium` | `meta` |
 | `labelSmall` | `caption` |
 
-For new code, prefer `CanalGuardTextStyles` directly when a component spec names a scale
-style that does not match its mapped slot.
+For new code, use the `CanalGuard*Text` components from `ui/components/Text.kt`
+so the scale, default colours, heading semantics, and numeric non-wrapping
+defaults stay consistent. Access `CanalGuardTextStyles` directly only for
+non-text uses (such as an `OutlinedTextField` `textStyle`) or preview edge cases.

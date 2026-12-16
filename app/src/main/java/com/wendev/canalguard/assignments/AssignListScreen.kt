@@ -11,12 +11,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCard
+import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
+import com.wendev.canalguard.ui.components.CanalGuardSectionText
 import com.wendev.canalguard.ui.components.CanalGuardSyncPill
 import com.wendev.canalguard.ui.components.CanalGuardTextButton
 import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
@@ -25,7 +27,6 @@ import com.wendev.canalguard.ui.previews.PreviewSurface
 import com.wendev.canalguard.ui.previews.previewAssignment
 import com.wendev.canalguard.ui.previews.previewAssignments
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 @Composable
@@ -47,9 +48,8 @@ public fun AssignmentListScreen(
                 .padding(horizontal = CanalGuardSpacing.md, vertical = CanalGuardSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
         ) {
-            Text(
+            CanalGuardMetaText(
                 text = "Active assignments are cached on this device for offline use.",
-                style = CanalGuardTextStyles.meta,
                 color = colors.inkMuted,
             )
             if (showingCachedAssignments) {
@@ -57,9 +57,8 @@ public fun AssignmentListScreen(
                     state = SyncPillState.Offline,
                     text = "Offline · cached",
                 )
-                Text(
+                CanalGuardMetaText(
                     text = "Offline: showing the last synced assignment details.",
-                    style = CanalGuardTextStyles.meta,
                     color = colors.inkMuted,
                 )
             }
@@ -68,17 +67,15 @@ public fun AssignmentListScreen(
                 onClick = onRefresh,
             )
             message?.let {
-                Text(
+                CanalGuardMetaText(
                     text = it,
-                    style = CanalGuardTextStyles.meta,
                     color = colors.severe,
                 )
             }
             if (assignments.isEmpty()) {
                 CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
+                    CanalGuardBodyText(
                         text = "No assignments yet. Your supervisor will assign work.",
-                        style = CanalGuardTextStyles.body,
                         color = colors.ink,
                     )
                 }
@@ -95,26 +92,22 @@ public fun AssignmentListScreen(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { onOpen(assignment) },
                         ) {
-                            Text(
+                            CanalGuardSectionText(
                                 text = assignment.location.name,
-                                style = CanalGuardTextStyles.section,
                                 color = colors.ink,
                             )
-                            Text(
+                            CanalGuardMetaText(
                                 text = "${assignment.location.siteType} · ${assignment.priority}",
-                                style = CanalGuardTextStyles.meta,
                                 color = colors.inkMuted,
                                 modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
                             )
-                            Text(
+                            CanalGuardBodyText(
                                 text = assignment.work,
-                                style = CanalGuardTextStyles.body,
                                 color = colors.ink,
                                 modifier = Modifier.padding(top = CanalGuardSpacing.xs),
                             )
-                            Text(
+                            CanalGuardMetaText(
                                 text = assignment.location.directions,
-                                style = CanalGuardTextStyles.meta,
                                 color = colors.inkMuted,
                                 modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
                             )
@@ -145,24 +138,21 @@ public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, on
             verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
         ) {
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
+                CanalGuardMetaText(
                     text = "${assignment.location.siteType} · ${assignment.status} · ${assignment.priority}",
-                    style = CanalGuardTextStyles.meta,
                     color = colors.inkMuted,
                 )
                 assignment.location.canalName?.let {
-                    Text(
+                    CanalGuardBodyText(
                         text = "Canal: $it",
-                        style = CanalGuardTextStyles.body,
                         color = colors.ink,
                         modifier = Modifier.padding(top = CanalGuardSpacing.xs),
                     )
                 }
                 assignment.location.latitude?.let { latitude ->
                     assignment.location.longitude?.let { longitude ->
-                        Text(
+                        CanalGuardMetaText(
                             text = "Coordinates: $latitude, $longitude",
-                            style = CanalGuardTextStyles.meta,
                             color = colors.inkMuted,
                             modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
                         )
@@ -170,34 +160,29 @@ public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, on
                 }
             }
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
+                CanalGuardSectionText(
                     text = "Directions",
-                    style = CanalGuardTextStyles.section,
                     color = colors.ink,
                 )
-                Text(
+                CanalGuardBodyText(
                     text = assignment.location.directions,
-                    style = CanalGuardTextStyles.body,
                     color = colors.ink,
                     modifier = Modifier.padding(top = CanalGuardSpacing.xs),
                 )
             }
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
+                CanalGuardSectionText(
                     text = "Requested work",
-                    style = CanalGuardTextStyles.section,
                     color = colors.ink,
                 )
-                Text(
+                CanalGuardBodyText(
                     text = assignment.work,
-                    style = CanalGuardTextStyles.body,
                     color = colors.ink,
                     modifier = Modifier.padding(top = CanalGuardSpacing.xs),
                 )
                 if (assignment.instructions.isNotBlank()) {
-                    Text(
+                    CanalGuardMetaText(
                         text = assignment.instructions,
-                        style = CanalGuardTextStyles.meta,
                         color = colors.inkMuted,
                         modifier = Modifier.padding(top = CanalGuardSpacing.xs),
                     )

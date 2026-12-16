@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,7 +17,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 /**
@@ -44,15 +42,13 @@ fun CanalGuardMetricTile(
             .padding(CanalGuardSpacing.md),
         verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xxs),
     ) {
-        Text(
+        CanalGuardMetaText(
             text = caption,
-            style = CanalGuardTextStyles.meta,
             color = colors.inkMuted,
             maxLines = 2,
         )
-        Text(
+        CanalGuardNumericLargeText(
             text = value,
-            style = CanalGuardTextStyles.numericLarge,
             color = colors.ink,
             maxLines = 1,
             softWrap = false,

@@ -1,28 +1,37 @@
 package com.wendev.canalguard.features.auth
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.Absolute.Center
+import androidx.compose.foundation.layout.Arrangement.Center
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FabPosition.Companion.Center
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.PlaceholderVerticalAlign.Companion.Center
+import androidx.compose.ui.text.style.LineHeightStyle.Alignment.Companion.Center
+import androidx.compose.ui.text.style.TextAlign.Companion.Center
 import androidx.compose.ui.tooling.preview.Preview
 import com.wendev.canalguard.ui.components.CanalGuardLogo
+import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPasswordField
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
 import com.wendev.canalguard.ui.components.CanalGuardTextField
+import com.wendev.canalguard.ui.components.CanalGuardTitleText
 import com.wendev.canalguard.ui.previews.PreviewSurface
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 @Composable
@@ -42,16 +51,22 @@ public fun SignInScreen(
             .padding(CanalGuardSpacing.md),
         verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.md),
     ) {
-        CanalGuardLogo()
-        Text(
-            text = "Worker sign in",
-            style = CanalGuardTextStyles.title,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = CanalGuardSpacing.lg),
+            contentAlignment = Alignment.Center,
+        ) {
+            CanalGuardLogo()
+        }
+
+        CanalGuardTitleText(
+            text = "Sign in to continue",
             color = colors.ink,
         )
         if (!configured) {
-            Text(
+            CanalGuardMetaText(
                 text = "Firebase is not configured for this build.",
-                style = CanalGuardTextStyles.meta,
                 color = colors.severe,
             )
         }
@@ -69,9 +84,8 @@ public fun SignInScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         message?.let {
-            Text(
+            CanalGuardMetaText(
                 text = it,
-                style = CanalGuardTextStyles.meta,
                 color = colors.severe,
             )
         }

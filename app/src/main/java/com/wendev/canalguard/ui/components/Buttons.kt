@@ -12,7 +12,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -22,7 +21,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 /**
@@ -73,9 +71,8 @@ fun CanalGuardPrimaryButton(
                 trackColor = Color.Transparent,
             )
         } else {
-            Text(
+            CanalGuardSectionText(
                 text = text,
-                style = CanalGuardTextStyles.section,
                 color = colors.surface,
             )
         }
@@ -117,9 +114,8 @@ fun CanalGuardSecondaryButton(
             vertical = CanalGuardSpacing.sm,
         ),
     ) {
-        Text(
+        CanalGuardBodyText(
             text = text,
-            style = CanalGuardTextStyles.body,
             color = LocalContentColor.current,
         )
     }
@@ -150,12 +146,10 @@ fun CanalGuardTextButton(
             vertical = CanalGuardSpacing.xs,
         ),
     ) {
-        Text(
+        CanalGuardBodyText(
             text = text,
-            style = CanalGuardTextStyles.body.copy(
-                textDecoration = if (underlined) TextDecoration.Underline else TextDecoration.None,
-            ),
             color = if (enabled) color else color.copy(alpha = 0.38f),
+            textDecoration = if (underlined) TextDecoration.Underline else TextDecoration.None,
         )
     }
 }

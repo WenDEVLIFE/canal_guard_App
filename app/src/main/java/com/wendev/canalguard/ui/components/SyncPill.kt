@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,7 +19,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 enum class SyncPillState { Offline, Synced, Failed }
@@ -56,9 +54,8 @@ fun CanalGuardSyncPill(
                 .clip(CircleShape)
                 .background(dotColor),
         )
-        Text(
+        CanalGuardMetaText(
             text = text,
-            style = CanalGuardTextStyles.meta,
             color = colors.ink,
             maxLines = 1,
             softWrap = false,

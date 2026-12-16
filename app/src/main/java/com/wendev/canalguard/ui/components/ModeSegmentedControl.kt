@@ -12,7 +12,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.R
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 enum class DetectionMode { Damage, Waste }
@@ -92,9 +90,8 @@ fun CanalGuardModeSegmentedControl(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    CanalGuardBodyText(
                         text = stringResource(labelRes),
-                        style = CanalGuardTextStyles.body,
                         color = if (isSelected) colors.surface else colors.ink,
                         maxLines = 1,
                     )

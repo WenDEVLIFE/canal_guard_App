@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,24 +13,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCameraModeBanner
+import com.wendev.canalguard.ui.components.CanalGuardCaptionText
 import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardCoverageBar
+import com.wendev.canalguard.ui.components.CanalGuardDisplayText
 import com.wendev.canalguard.ui.components.CanalGuardFilterChip
 import com.wendev.canalguard.ui.components.CanalGuardFramingHint
 import com.wendev.canalguard.ui.components.CanalGuardLogo
+import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardMetricTile
 import com.wendev.canalguard.ui.components.CanalGuardModeSegmentedControl
 import com.wendev.canalguard.ui.components.CanalGuardNoteRow
+import com.wendev.canalguard.ui.components.CanalGuardNumericLargeText
+import com.wendev.canalguard.ui.components.CanalGuardNumericMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPasswordField
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
 import com.wendev.canalguard.ui.components.CanalGuardRecordRow
 import com.wendev.canalguard.ui.components.CanalGuardSecondaryButton
+import com.wendev.canalguard.ui.components.CanalGuardSectionText
 import com.wendev.canalguard.ui.components.CanalGuardSeverityChip
 import com.wendev.canalguard.ui.components.CanalGuardShutter
 import com.wendev.canalguard.ui.components.CanalGuardSyncPill
 import com.wendev.canalguard.ui.components.CanalGuardTextField
 import com.wendev.canalguard.ui.components.CanalGuardTextButton
+import com.wendev.canalguard.ui.components.CanalGuardTitleText
 import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
 import com.wendev.canalguard.ui.components.CanalGuardTorchToggle
 import com.wendev.canalguard.ui.components.CanalGuardWordmark
@@ -39,7 +46,6 @@ import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.components.SeverityLevel
 import com.wendev.canalguard.ui.components.SyncPillState
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 
 @Preview(name = "Logo", showBackground = true, widthDp = 360, heightDp = 120)
 @Composable
@@ -228,7 +234,7 @@ private fun CanalGuardTopAppBarPreview() {
         CanalGuardTopAppBar(
             title = "Assigned work",
             trailingIcon = {
-                Text(text = "…", style = CanalGuardTextStyles.title)
+                CanalGuardTitleText(text = "…")
             },
         )
     }
@@ -336,15 +342,35 @@ private fun CanalGuardCardPreview() {
             verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
         ) {
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                Text(text = "Static summary", style = CanalGuardTextStyles.section)
-                Text(text = "Site details and context.", style = CanalGuardTextStyles.meta)
+                CanalGuardSectionText(text = "Static summary")
+                CanalGuardMetaText(text = "Site details and context.")
             }
             CanalGuardCard(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {},
             ) {
-                Text(text = "Open assignment", style = CanalGuardTextStyles.title)
+                CanalGuardTitleText(text = "Open assignment")
             }
+        }
+    }
+}
+
+@Preview(name = "Typography", showBackground = true, widthDp = 360, heightDp = 480)
+@Composable
+private fun CanalGuardTypographyPreview() {
+    PreviewSurface {
+        Column(
+            modifier = Modifier.padding(CanalGuardSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xs),
+        ) {
+            CanalGuardDisplayText(text = "Display")
+            CanalGuardTitleText(text = "Title")
+            CanalGuardSectionText(text = "Section")
+            CanalGuardBodyText(text = "Body")
+            CanalGuardMetaText(text = "Meta")
+            CanalGuardCaptionText(text = "Caption")
+            CanalGuardNumericLargeText(text = "32.5")
+            CanalGuardNumericMetaText(text = "42% · 12 canals")
         }
     }
 }

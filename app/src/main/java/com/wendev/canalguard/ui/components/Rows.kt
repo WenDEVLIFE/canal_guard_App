@@ -1,6 +1,5 @@
 package com.wendev.canalguard.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,15 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -33,8 +27,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.core.SolarIcon
+import io.github.wolfeleo2.solaricons.linear.AltArrowRight
 
 /** Tappable label/value row with a 16dp trailing chevron; merged for TalkBack. */
 @Composable
@@ -58,44 +54,27 @@ fun CanalGuardNoteRow(
             .padding(horizontal = CanalGuardSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        CanalGuardMetaText(
             text = label,
-            style = CanalGuardTextStyles.meta,
             color = colors.inkMuted,
             maxLines = 1,
             softWrap = false,
         )
         Spacer(modifier = Modifier.width(CanalGuardSpacing.sm))
-        Text(
+        CanalGuardBodyText(
             text = value,
-            style = CanalGuardTextStyles.body,
             color = colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(CanalGuardSpacing.xs))
-        Canvas(
-            modifier = Modifier
-                .size(16.dp)
-                .clearAndSetSemantics {},
-        ) {
-            val stroke = 2.dp.toPx()
-            val chevron = Path().apply {
-                moveTo(size.width * 0.35f, size.height * 0.18f)
-                lineTo(size.width * 0.68f, size.height * 0.5f)
-                lineTo(size.width * 0.35f, size.height * 0.82f)
-            }
-            drawPath(
-                path = chevron,
-                color = colors.inkMuted,
-                style = Stroke(
-                    width = stroke,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
-        }
+        SolarIcon(
+            icon = SolarIcons.Linear.AltArrowRight,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            primaryColor = colors.inkMuted,
+        )
     }
 }
 
@@ -139,9 +118,8 @@ fun CanalGuardRecordRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            CanalGuardBodyText(
                 text = canalName,
-                style = CanalGuardTextStyles.body,
                 color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -158,9 +136,8 @@ fun CanalGuardRecordRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            CanalGuardMetaText(
                 text = timestamp,
-                style = CanalGuardTextStyles.meta,
                 color = colors.inkMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -176,9 +153,8 @@ fun CanalGuardRecordRow(
                         .clearAndSetSemantics {},
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                CanalGuardMetaText(
                     text = syncText,
-                    style = CanalGuardTextStyles.meta,
                     color = colors.inkMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

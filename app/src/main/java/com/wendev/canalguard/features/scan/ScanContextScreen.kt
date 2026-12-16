@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.assignments.Assignment
+import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCard
+import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
 import com.wendev.canalguard.ui.components.CanalGuardTextButton
 import com.wendev.canalguard.ui.components.CanalGuardTextField
@@ -27,7 +28,6 @@ import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
 import com.wendev.canalguard.ui.previews.PreviewSurface
 import com.wendev.canalguard.ui.previews.previewAssignment
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
 import java.util.UUID
 
@@ -58,27 +58,23 @@ public fun ScanContextScreen(
             verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.md),
         ) {
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
+                CanalGuardBodyText(
                     text = "Location: ${assignment.location.name}",
-                    style = CanalGuardTextStyles.body,
                     color = colors.ink,
                 )
-                Text(
+                CanalGuardMetaText(
                     text = "location_id: ${assignment.locationId}",
-                    style = CanalGuardTextStyles.meta,
                     color = colors.inkMuted,
                     modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
                 )
-                Text(
+                CanalGuardMetaText(
                     text = "investigation_id: ${assignment.id}",
-                    style = CanalGuardTextStyles.meta,
                     color = colors.inkMuted,
                     modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
                 )
             }
-            Text(
+            CanalGuardMetaText(
                 text = "Camera and detector modules will attach their result to this context.",
-                style = CanalGuardTextStyles.meta,
                 color = colors.inkMuted,
             )
             CanalGuardTextField(
@@ -91,9 +87,8 @@ public fun ScanContextScreen(
                     .heightIn(min = 96.dp),
             )
             message?.let {
-                Text(
+                CanalGuardMetaText(
                     text = it,
-                    style = CanalGuardTextStyles.meta,
                     color = colors.severe,
                 )
             }

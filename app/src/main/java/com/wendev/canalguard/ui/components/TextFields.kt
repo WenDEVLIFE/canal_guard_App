@@ -1,6 +1,5 @@
 package com.wendev.canalguard.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -8,10 +7,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,14 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -38,6 +31,10 @@ import com.wendev.canalguard.R
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
 import com.wendev.canalguard.ui.theme.canalGuardColors
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.core.SolarIcon
+import io.github.wolfeleo2.solaricons.linear.Eye
+import io.github.wolfeleo2.solaricons.linear.EyeOff
 
 /**
  * Outlined text field in the CanalGuard style: 8dp radius, surface fill,
@@ -63,16 +60,15 @@ fun CanalGuardTextField(
         enabled = enabled,
         isError = error != null,
         label = {
-            Text(
+            CanalGuardMetaText(
                 text = label,
-                style = CanalGuardTextStyles.meta,
+                color = LocalContentColor.current,
             )
         },
         supportingText = error?.let { message ->
             {
-                Text(
+                CanalGuardMetaText(
                     text = message,
-                    style = CanalGuardTextStyles.meta,
                     color = colors.severe,
                 )
             }
@@ -107,8 +103,8 @@ fun CanalGuardTextField(
 }
 
 /**
- * Password field with a 48dp visibility toggle. The eye glyph is Canvas-drawn
- * so the app carries no icon dependency.
+ * Password field with a 48dp visibility toggle. The eye icon comes from
+ * Solar Icons and is decorative; the toggle carries the TalkBack label.
  */
 @Composable
 fun CanalGuardPasswordField(
@@ -147,37 +143,12 @@ fun CanalGuardPasswordField(
                 contentAlignment = Alignment.Center,
             ) {
                 val glyphColor = if (enabled) colors.ink else colors.inkMuted
-                Canvas(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clearAndSetSemantics {},
-                ) {
-                    val stroke = 1.75.dp.toPx()
-                    val eyeWidth = size.width * 0.88f
-                    val eyeHeight = size.height * 0.52f
-                    drawOval(
-                        color = glyphColor,
-                        topLeft = Offset(
-                            (size.width - eyeWidth) / 2f,
-                            (size.height - eyeHeight) / 2f,
-                        ),
-                        size = Size(eyeWidth, eyeHeight),
-                        style = Stroke(width = stroke),
-                    )
-                    drawCircle(
-                        color = glyphColor,
-                        radius = size.minDimension * 0.14f,
-                    )
-                    if (!visible) {
-                        drawLine(
-                            color = glyphColor,
-                            start = Offset(size.width * 0.14f, size.height * 0.86f),
-                            end = Offset(size.width * 0.86f, size.height * 0.14f),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round,
-                        )
-                    }
-                }
+                SolarIcon(
+                    icon = if (visible) SolarIcons.Linear.Eye else SolarIcons.Linear.EyeOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    primaryColor = glyphColor,
+                )
             }
         },
     )
