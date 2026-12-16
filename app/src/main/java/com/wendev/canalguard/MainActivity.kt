@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.wendev.canalguard.assignments.Assignment
 import com.wendev.canalguard.assignments.AssignmentLoad
 import com.wendev.canalguard.assignments.AssignmentRepository
@@ -26,6 +27,7 @@ import com.wendev.canalguard.assignments.AssignmentListScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         val configured = FirebaseConfig.initialize(this)
         setContent { CanalGuardTheme { WorkerApp(configured) } }
