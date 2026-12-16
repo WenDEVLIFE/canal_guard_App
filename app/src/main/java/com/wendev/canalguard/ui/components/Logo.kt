@@ -22,6 +22,7 @@ import com.wendev.canalguard.R
 import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
 import com.wendev.canalguard.ui.theme.CanalGuardTheme
+import com.wendev.canalguard.ui.theme.CanalGuardThemeMode
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 /** App name in the `display` style, marked as a heading for TalkBack. */
@@ -75,7 +76,7 @@ fun CanalGuardLogo(
 @Preview(name = "Wordmark", showBackground = true, widthDp = 360, heightDp = 640)
 @Composable
 fun CanalGuardLogoPreview() {
-    CanalGuardTheme {
+    CanalGuardTheme(themeMode = CanalGuardThemeMode.Light) {
         CanalGuardLogo(showMark = true)
     }
 }

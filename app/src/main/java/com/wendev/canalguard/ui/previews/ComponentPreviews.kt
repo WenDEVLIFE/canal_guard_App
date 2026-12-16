@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.wendev.canalguard.ui.components.CanalGuardAlertDialog
 import com.wendev.canalguard.ui.components.CanalGuardBodyText
+import com.wendev.canalguard.ui.components.CanalGuardBottomNav
+import com.wendev.canalguard.ui.components.CanalGuardBottomNavTab
 import com.wendev.canalguard.ui.components.CanalGuardCameraModeBanner
 import com.wendev.canalguard.ui.components.CanalGuardCaptionText
 import com.wendev.canalguard.ui.components.CanalGuardCard
@@ -234,9 +236,21 @@ private fun CanalGuardTopAppBarPreview() {
     PreviewSurface {
         CanalGuardTopAppBar(
             title = "Assigned work",
+            onBack = {},
             trailingIcon = {
                 CanalGuardTitleText(text = "…")
             },
+        )
+    }
+}
+
+@Preview(name = "Bottom navigation", showBackground = true, widthDp = 360, heightDp = 120)
+@Composable
+private fun CanalGuardBottomNavPreview() {
+    PreviewSurface {
+        CanalGuardBottomNav(
+            selected = CanalGuardBottomNavTab.Home,
+            onSelect = {},
         )
     }
 }

@@ -53,7 +53,8 @@ Severity is always icon + word + colour: ▲ severe, ● moderate, ○ minor, ? 
 | Torch toggle | 48dp icon button, top-right | filled `ink` disc when on, outline when off; TalkBack "Torch on/off" |
 | Note row (on Result) | height 56dp, 1dp `line`, radius 8 | label `meta` 14 muted, value `body` 16, chevron 16dp |
 | Record row | height 88dp, padding 12dp v | line 1: canal name `body` 16 + severity chip right-aligned; line 2: `meta` 14 muted timestamp + sync state |
-| App bar | height 56dp, no elevation | title `title` 24/600, 1dp bottom `line`, trailing icon 48dp |
+| App bar | height 56dp, no elevation | title `title` 24/600, 1dp bottom `line`, trailing icon 48dp. Back navigation uses a 48dp Solar Icons Linear `AltArrowLeft` icon in a circular target, TalkBack "Back" (`nav_back`) |
+| Bottom navigation | height 64dp + navigation bar inset, full width, no elevation | surface fill, 1dp top `line`, 4 equal tabs: Home, Scan, Records, Settings. Each tab: 24dp Solar Icons Linear glyph + `meta` label inside a ≥48dp target, `Role.Tab` selectable. Active tab: `waterInk` icon and SemiBold label with a 24dp × 2dp `water` indicator above the icon; inactive: `inkMuted` normal weight |
 | Filter chip (Records) | height 32dp, radius 999, 1dp `line` | selected: `ink` fill, `surface` label |
 
 ## 4. Screens
@@ -126,9 +127,44 @@ tiles, recommendation, note in a `surface` card, and a `meta` block with timesta
 
 ### 4.7 Settings
 
-Read-only rows, 56dp each: model version per mode, app version, schema version, language
-toggle, pending sync count, "Sign out" as a text button in `severe`. No worker-facing
-accuracy numbers; model file names only.
+Scrollable body padded 16dp on `paper`, with a full-width 12dp-radius `waterInk` profile
+header card followed by grouped `surface` cards (8dp radius, 1dp `line` border, 16dp inner
+padding, zero elevation). The profile header and menu rows are `Role.Button` with merged
+TalkBack semantics:
+
+- **Profile header** — `waterInk` card with a 56dp `surface` circular avatar showing uppercase
+  1–2 character initials from the worker's name/email (or a small spinner while loading, or a
+  user glyph when no profile is available), the profile name and email (or
+  "Loading profile…" / "Worker account" placeholders), and a 20dp trailing chevron. Tapping
+  opens the worker account details loaded from `users/{uid}`.
+- **Menu card** — 56dp icon menu rows with a 32dp rounded-8dp `paper` icon container holding a
+  20dp `waterInk` Solar Icons glyph, ink label, muted supporting line, and 16dp trailing
+  chevron, separated by 1dp `line` dividers:
+  - **Profile** — supporting "Worker account"; opens worker account details loaded from
+    `users/{uid}` (name, email, role, account active/disabled, worker ID) with loading,
+    error + retry, and loaded states. The loaded Profile sub-screen shows a centered
+    12dp-radius `waterInk` hero card (72dp `surface` avatar initials, name, email, and
+    capitalized role + Active/Disabled status) above read-only Name, Email, Role, Account,
+    and Worker ID rows.
+  - **Change password** — supporting "Update password"; opens a three-field form (current,
+    new, confirm); requires at least 12 characters and a different password; re-authenticates
+    before updating.
+  - **About the app** — supporting "Version `<version>`"; opens the logo, app description,
+    safety note, and read-only info rows (56dp each): app version, model version, schema
+    version, language, pending sync count. App metadata lives in About; Settings only shows
+    the version as supporting text.
+- **Theme card** — header row with a 32dp `paper` icon tile (Solar Icons Palette glyph) and a
+  "Theme" section title plus "Choose Light, System, or Dark." supporting line, followed by
+  Light / System / Dark filter chips. Selection is persisted locally
+  (`canalguard_preferences` / `theme_mode`) and applied immediately. System follows device
+  appearance. Dark mode uses a dark `paper`/`surface`/`line`/`ink`/`inkMuted` palette with
+  water and severity accents tuned for dark surfaces; no green.
+- **Sign out** — modern menu row in its own `surface` card with a 32dp `severeTint` tile and
+  `severe` Logout glyph, no trailing chevron, disabled with "Signing out…" while signing out.
+
+Profile, Change password, and About are sub-screens: the bottom navigation is hidden and
+the app bar carries a 48dp Solar Icons `AltArrowLeft` back icon button (TalkBack "Back").
+No worker-facing accuracy numbers; model file names only.
 
 ## 5. States
 

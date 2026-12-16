@@ -5,9 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.wendev.canalguard.assignments.Assignment
 import com.wendev.canalguard.assignments.AssignmentRepository
 import com.wendev.canalguard.assignments.WorkerAccessException
+import com.wendev.canalguard.assignments.WorkerProfile
+import com.wendev.canalguard.ui.theme.CanalGuardThemeMode
+import com.wendev.canalguard.ui.theme.ThemePreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +26,9 @@ sealed interface WorkerScreen {
     data object ScanEntry : WorkerScreen
     data object Records : WorkerScreen
     data object Settings : WorkerScreen
+    data object About : WorkerScreen
+    data object Profile : WorkerScreen
+    data object ChangePassword : WorkerScreen
     data class Detail(val assignment: Assignment) : WorkerScreen
     data class Scan(val assignment: Assignment) : WorkerScreen
 }
@@ -36,10 +44,17 @@ data class WorkerUiState(
     val isSigningIn: Boolean = false,
     val isSigningOut: Boolean = false,
     val alert: WorkerAlert? = null,
+    val themeMode: CanalGuardThemeMode = CanalGuardThemeMode.System,
+    val profile: WorkerProfile? = null,
+    val isLoadingProfile: Boolean = false,
+    val profileError: String? = null,
+    val isChangingPassword: Boolean = false,
+    val changePasswordError: String? = null,
 )
 
 class WorkerViewModel(
     private val configured: Boolean,
+    private val themePreferences: ThemePreferences,
     private val repository: AssignmentRepository? = if (configured) AssignmentRepository() else null,
 ) : ViewModel() {
 
@@ -50,6 +65,7 @@ class WorkerViewModel(
         WorkerUiState(
             configured = configured,
             screen = initialScreen,
+            themeMode = themePreferences.themeMode,
         ),
     )
     val uiState: StateFlow<WorkerUiState> = _uiState.asStateFlow()
@@ -171,6 +187,9 @@ class WorkerViewModel(
                     assignments = emptyList(),
                     showingCachedAssignments = false,
                     screen = WorkerScreen.SignIn,
+                    profile = null,
+                    profileError = null,
+                    changePasswordError = null,
                     message = if (remoteReached) {
                         null
                     } else {
@@ -266,6 +285,166 @@ class WorkerViewModel(
                 message = null,
             )
         }
+        val state = _uiState.value
+        if (state.profile == null && !state.isLoadingProfile) {
+            loadProfileData()
+        }
+    }
+
+    fun setThemeMode(mode: CanalGuardThemeMode) {
+        themePreferences.themeMode = mode
+        _uiState.update { it.copy(themeMode = mode) }
+    }
+
+    fun openAbout() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.About,
+                message = null,
+            )
+        }
+    }
+
+    fun openProfile() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.Profile,
+                message = null,
+                profileError = null,
+                profile = null,
+            )
+        }
+        loadProfileData()
+    }
+
+    fun retryProfile() {
+        loadProfileData()
+    }
+
+    private fun loadProfileData() {
+        val repo = repository
+        if (repo == null) {
+            _uiState.update {
+                it.copy(
+                    isLoadingProfile = false,
+                    profileError = "Could not load your profile. Try again.",
+                )
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                isLoadingProfile = true,
+                profileError = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val profile = repo.loadProfile()
+                _uiState.update {
+                    it.copy(
+                        profile = profile,
+                        isLoadingProfile = false,
+                        profileError = null,
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingProfile = false,
+                        profileError = "Could not load your profile. Try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun openChangePassword() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.ChangePassword,
+                message = null,
+                changePasswordError = null,
+            )
+        }
+    }
+
+    fun backToSettings() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.Settings,
+                message = null,
+                changePasswordError = null,
+                profileError = null,
+            )
+        }
+    }
+
+    fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
+        if (_uiState.value.isChangingPassword) return
+
+        val validationError = when {
+            currentPassword.isBlank() -> "Enter your current password."
+            newPassword.length < 12 -> "New password must be at least 12 characters."
+            newPassword != confirmPassword -> "New passwords do not match."
+            newPassword == currentPassword -> "New password must be different from your current password."
+            else -> null
+        }
+        if (validationError != null) {
+            _uiState.update { it.copy(changePasswordError = validationError) }
+            return
+        }
+
+        val repo = repository
+        if (repo == null) {
+            _uiState.update {
+                it.copy(
+                    changePasswordError = "Could not change password. Check your connection and try again.",
+                )
+            }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                isChangingPassword = true,
+                changePasswordError = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                repo.changePassword(currentPassword, newPassword)
+                _uiState.update {
+                    it.copy(
+                        isChangingPassword = false,
+                        screen = WorkerScreen.Settings,
+                        changePasswordError = null,
+                        alert = WorkerAlert("Password updated", "Your password has been changed."),
+                    )
+                }
+            } catch (_: FirebaseAuthInvalidCredentialsException) {
+                _uiState.update {
+                    it.copy(
+                        isChangingPassword = false,
+                        changePasswordError = "Current password is incorrect.",
+                    )
+                }
+            } catch (_: FirebaseAuthWeakPasswordException) {
+                _uiState.update {
+                    it.copy(
+                        isChangingPassword = false,
+                        changePasswordError = "Use a stronger password (at least 12 characters).",
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isChangingPassword = false,
+                        changePasswordError = "Could not change password. Check your connection and try again.",
+                    )
+                }
+            }
+        }
     }
 
     fun startScan(assignment: Assignment) {
@@ -301,8 +480,11 @@ class WorkerViewModel(
     }
 
     companion object {
-        fun factory(configured: Boolean): ViewModelProvider.Factory = viewModelFactory {
-            initializer { WorkerViewModel(configured) }
+        fun factory(
+            configured: Boolean,
+            themePreferences: ThemePreferences,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { WorkerViewModel(configured, themePreferences) }
         }
     }
 }

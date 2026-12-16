@@ -23,7 +23,8 @@ hex colours.
 | `CoverageBar.kt` | `CanalGuardCoverageBar(progress, percentageText, modifier)` | §3 coverage bar: 8dp pill track in `line`, ink fill clamped 0..1, 12dp gap to a non-wrapping `numericMeta` percentage, with `progressBarRangeInfo`. |
 | `ModeSegmentedControl.kt` | `enum DetectionMode`, `CanalGuardModeSegmentedControl(selected, onSelect, modifier, enabled)` | §3 mode segmented control: 44dp visual, 8dp radius, 1dp line border on paper, equal segments, selected fill `waterInk` with surface label, inactive ink label. 48dp touch wrapper, `selectableGroup` + `Role.RadioButton`; disabled dims and blocks. |
 | `SyncPill.kt` | `enum SyncPillState`, `CanalGuardSyncPill(state, text, modifier)` | §3 sync pill: 28dp tall, pill radius, 10dp horizontal padding, 6dp state dot (ink-muted/water/severe) + 6dp gap + `meta` text, surface fill, 1dp line border. Announces `text`. |
-| `AppBar.kt` | `CanalGuardTopAppBar(title, modifier, navigationIcon, trailingIcon)` | §3 app bar: 56dp on paper, `title` 24/600 heading, optional 48dp start/end icon slots, 1dp bottom line, no elevation. |
+| `AppBar.kt` | `CanalGuardTopAppBar(title, modifier, onBack, navigationIcon, trailingIcon)`, `CanalGuardBackButton(onClick, modifier, contentDescription)` | §3 app bar: 56dp on paper, `title` 24/600 heading, optional 48dp start/end icon slots, 1dp bottom line, no elevation. Passing `onBack` renders `CanalGuardBackButton` in the 48dp start slot: a circular 48dp target with the 24dp Solar Icons Linear `AltArrowLeft` glyph in `ink` and TalkBack label `nav_back` ("Back"); a custom `navigationIcon` slot takes precedence. |
+| `BottomNavigation.kt` | `enum CanalGuardBottomNavTab`, `CanalGuardBottomNav(selected, onSelect, modifier)` | §3 bottom navigation: surface bar with no elevation and a 1dp top `line`, 64dp content height plus `navigationBarsPadding()`, four equal tabs (Home, Scan, Records, Settings) in a `selectableGroup` with `Role.Tab`. 24dp Solar Icons Linear glyphs (Home, Scanner, ClipboardList, Settings) with null icon descriptions (label semantics carry the name) and a `meta` label from `nav_home`/`nav_scan`/`nav_records`/`nav_settings`. Active tab: `waterInk` icon/label (SemiBold) plus a 24dp × 2dp `water` indicator above the icon; inactive: `inkMuted` normal weight. |
 | `FilterChip.kt` | `CanalGuardFilterChip(label, selected, onClick, modifier, enabled)` | §3 filter chip: 32dp visual pill inside 48dp target, 1dp line border, selected ink fill/surface label, unselected transparent/ink label, `meta` single-line label, `Role.Checkbox` selectable semantics. |
 | `CameraControls.kt` | `CanalGuardShutter(onClick, modifier, enabled, contentDescription)`, `CanalGuardTorchToggle(torchOn, onToggle, modifier, contentDescription)`, `CanalGuardFramingHint(text, modifier)`, `CanalGuardCameraModeBanner(mode, modifier)` | §4.3 camera. Shutter: 72dp Canvas circle, 4dp ink ring (`line` when disabled), 56dp surface disc, default `shutter_description`. Torch: 48dp disc, filled ink when on, outline when off, 24dp Solar Icons flashlight/flashlight-on icon, default `torch_on`/`torch_off`. Framing hint: paper 90% pill, body 16, 16/8 padding. Mode banner: 40dp ink bar, uppercase surface `meta` 600 with 1sp tracking. |
 | `Rows.kt` | `CanalGuardNoteRow(label, value, onClick, modifier)`, `CanalGuardRecordRow(canalName, timestamp, severity, severityLabel, onClick, modifier, syncText, syncState)` | §3 note row: 56dp, 8dp radius, surface + 1dp line, `meta` label, `body` value, 16dp Solar Icons chevron, merged semantics, button role. Record row: 88dp, 8dp radius, surface + 1dp line, 12dp vertical / 16dp horizontal padding; line 1 canal name + `CanalGuardSeverityChip`, line 2 timestamp + optional 6dp sync dot and sync text. |
@@ -44,16 +45,21 @@ Added to `app/src/main/res/values/strings.xml` (existing `app_name` kept):
 | `torch_on` | Torch on |
 | `torch_off` | Torch off |
 | `severity_semantics` | Severity, %1$s |
+| `nav_home` | Home |
+| `nav_scan` | Scan |
+| `nav_records` | Records |
+| `nav_settings` | Settings |
+| `nav_back` | Back |
 
 ## Previews
 
 Preview support lives in `ui/previews/`:
 
 - `PreviewSurface.kt` — `PreviewSurface(modifier, content)` wraps preview content in `CanalGuardTheme` on the `paper` surface.
-- `PreviewFixtures.kt` — internal sample `Assignment` fixtures (`previewAssignment`, `previewAssignments`) for screen previews.
-- `ComponentPreviews.kt` — parameterless `@Preview` wrappers covering every component in `ui/components/` and its meaningful variants (including the `Alert dialog` preview for `CanalGuardAlertDialog`), plus the `Typography` preview showing all eight text roles (`display`, `title`, `section`, `body`, `meta`, `caption`, `numericLarge`, `numericMeta`). Component previews belong here, not in the component source files.
+- `PreviewFixtures.kt` — internal sample `Assignment` and `WorkerProfile` fixtures (`previewAssignment`, `previewAssignments`, `previewWorkerProfile`) for screen previews.
+- `ComponentPreviews.kt` — parameterless `@Preview` wrappers covering every component in `ui/components/` and its meaningful variants (including the `Bottom navigation` preview with Home selected and the `Alert dialog` preview for `CanalGuardAlertDialog`), plus the `Typography` preview showing all eight text roles (`display`, `title`, `section`, `body`, `meta`, `caption`, `numericLarge`, `numericMeta`). Component previews belong here, not in the component source files.
 
-Screen previews are colocated with their screens (`SignInScreenPreview`, `AssignmentListScreenPreview`, `AssignmentDetailScreenPreview`, `ScanContextScreenPreview`, plus message/error variants). All `@Preview` wrappers must be parameterless and never annotate a screen composable that has required parameters directly; use `PreviewSurface`, `remember { mutableStateOf(...) }` for interactive controls, and realistic English fixture data.
+Screen previews are colocated with their screens (`SignInScreenPreview`, `AssignmentListScreenPreview`, `AssignmentDetailScreenPreview`, `ScanContextScreenPreview`, `ScanEntryScreenEmptyPreview`, `ScanEntryScreenPopulatedPreview`, `RecordsScreenPreview`, `SettingsScreenPreview`, `SettingsScreenLoadingPreview`, `SettingsScreenSigningOutPreview`, plus message/error variants). All `@Preview` wrappers must be parameterless and never annotate a screen composable that has required parameters directly; use `PreviewSurface`, `remember { mutableStateOf(...) }` for interactive controls, and realistic English fixture data.
 
 ## Iconography
 

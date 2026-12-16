@@ -1,13 +1,13 @@
 # CanalGuard App — Task Tracker
 
 **Last Updated**: 2026-12-16  
-**Status**: Implementation In Progress — theme, component library, shared Firebase context, worker-only auth gate, ViewModel state management, and assignment list/detail/scan-context flows are implemented; camera, records, Room sync, and AI inference remain.
+**Status**: Implementation In Progress — theme (light/dark/system with persistence), component library, shared Firebase context, worker-only auth gate, ViewModel state management, assignment list/detail/scan-context flows, the Home/Scan/Records/Settings bottom navigation shell, and the modern Settings menu (profile header card, icon menu rows for Profile, Change password, and About the app, Theme chips, severe Sign out row) are implemented; camera, records persistence, Room sync, and AI inference remain.
 
 ## Overview
 
 This task tracker organizes implementation work across three domains: **UI (Jetpack Compose)**, **Backend (Firebase/Room)**, and **AI Integration (TFLite inference)**. Each domain has independent progress tracking with shared dependencies.
 
-**Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes. On the emulator, a cold start with cleared app data shows the Sign in screen (no Firebase configuration warning) and a cold start with a persisted session restores the cached assignments offline; real worker sign-in/sign-out still needs a worker account. See `docs/FIREBASE.md` for the shared Firebase contract.
+**Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes. On the emulator, a cold start with cleared app data shows the Sign in screen (no Firebase configuration warning) and a cold start with a persisted session restores the cached assignments offline; Settings renders the modern profile header card (cached worker initials, name, email) above the grouped icon menu rows, Theme card with Light/System/Dark chips, and severe Sign out row; Profile renders the hero card (initials, name, email, Worker · Active) above the Name/Email/Role/Account/Worker ID rows, Change password opens its form, and Light/System/Dark persists across a cold restart (verified via SharedPreferences), with no crashes. Real worker sign-in/password change/sign-out still needs verified credentials. See `docs/FIREBASE.md` for the shared Firebase contract.
 
 ---
 
@@ -19,6 +19,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 - [x] Set typography scale with proper weight hierarchy
 - [x] Add spacing, radius, and shape tokens in `ui/theme/Tokens.kt` and wire shapes into the theme
 - [x] Document the type scale and Material 3 mapping in `docs/TYPOGRAHY.MD`
+- [x] Add light/dark brand palettes and Material 3 schemes (`Color.kt`, `Theme.kt`), `CanalGuardThemeMode` (`Light`/`System`/`Dark`), and `ThemePreferences` persistence (`canalguard_preferences` / `theme_mode`) with `CanalGuardTheme(themeMode)` resolution
 
 **Dependencies**: None  
 **Blocked By**: None  
@@ -26,8 +27,10 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 2. UI Component Library
-- [x] Build reusable components in `ui/components/`: logo, text fields, buttons, top app bar, severity chip, metric tile, coverage bar, mode segmented control, sync pill, filter chip, camera controls, note/record rows, and card
+- [x] Build reusable components in `ui/components/`: logo, text fields, buttons, top app bar, bottom navigation (`CanalGuardBottomNav` with Home, Scan, Records, Settings tabs), severity chip, metric tile, coverage bar, mode segmented control, sync pill, filter chip, camera controls, note/record rows, and card
 - [x] Document the component catalog in `docs/COMPONENTS.md`
+- [x] Add top-level placeholder tab screens and parameterless previews: `ScanEntryScreen` (empty and assignment-picker states), `RecordsScreen` (empty state), and `SettingsScreen` (modern profile header card + grouped icon menu rows for Profile, Change password, About the app + Theme chips + severe Sign out row; default, loading-profile, and signing-out states), alongside the component previews including bottom navigation selected on Home
+- [x] Add Settings sub-screens with parameterless previews: `AboutScreen` (logo, description, safety note, version/sync info rows), `ProfileScreen` (hero card + details in loaded/loading/error states), and `ChangePasswordScreen` (default/loading/error), plus shared `SettingsValueRow`, icon-based `SettingsMenuRow`, `SettingsProfileHeader`, and `SettingsDivider` in `features/settings/SettingsComponents.kt`
 
 **Dependencies**: Core Theme & Typography  
 **Blocked By**: None  
@@ -48,8 +51,12 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 4. Assignment & Records List Screens
-- [x] `AssignmentListScreen` — LazyColumn of investigation cards
+- [x] `AssignmentListScreen` — LazyColumn of investigation cards (Home tab; Sign out moved to Settings)
 - [x] `AssignmentDetailScreen` — assignment and location snapshot details with Start scan action
+- [x] Bottom navigation shell — Home, Scan, Records, Settings tabs wired through `WorkerViewModel`; Scan tab opens an assignment picker that reuses the existing scan-context flow, Records is an empty placeholder until Room records exist, and Settings owns a modern menu with a profile header card, icon menu rows for Profile, Change password, and About the app, Theme selection, and a severe Sign out row (sub-screens hide bottom navigation)
+- [x] Settings menu selections — modern profile header card (avatar initials, name, email, loading/fallback states) and grouped icon menu rows (Profile, Change password, About the app); `WorkerViewModel.openSettings` loads the profile for the header, Profile loads the worker profile (`users/{uid}` with `Source.DEFAULT` then `Source.CACHE` fallback) and shows a hero card plus detail rows, Change password validates locally then re-authenticates and updates the password with mapped Firebase errors, About the app shows logo/description/safety note and app/model/schema/language/pending sync rows
+- [x] Theme modes — Light/System/Dark chips in Settings update `WorkerUiState.themeMode`, persist via `ThemePreferences`, and are applied at the root `CanalGuardTheme`; previews stay deterministic light via `PreviewSurface`
+- [x] Icon back navigation — `CanalGuardTopAppBar(onBack = ...)` renders `CanalGuardBackButton` (48dp circular target, 24dp Solar Icons Linear `AltArrowLeft` in `ink`, TalkBack `nav_back` "Back") on Assignment detail, Scan context, Profile, Change password, and About; text "Back" buttons removed
 - [ ] `RecordDetailScreen` — Photo + assessment view
 - [ ] Search/filter UI (canal ID, date range)
 - [ ] Offline indicator ("N pending records")
@@ -81,6 +88,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 - [x] Sign-in loading state (`isSigningIn`) and disabled form/button handling
 - [x] Sign-out loading state (`isSigningOut`) with disabled controls
 - [x] Success/failure alerts after login and logout rendered through `CanalGuardAlertDialog`
+- [x] Settings/theme state — `themeMode` persisted via `ThemePreferences`, `profile`/`isLoadingProfile`/`profileError` for Profile, `isChangingPassword`/`changePasswordError` for Change password, and `About`/`Profile`/`ChangePassword` screens; sign-out clears profile and errors but keeps the persisted theme
 
 **Dependencies**: docs/PROJECT.MD §6 Auth model, docs/FIREBASE.md  
 **Blocked By**: None
@@ -115,6 +123,8 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 - [ ] `SyncWorker` drains queue of up to 10 records per batch
 - [ ] Firestore sync on network availability
 - [x] Duplicate inspection ids do not overwrite the existing Firestore inspection (`saveInvestigation` checks existence by inspection id)
+- [x] Worker profile read (`AssignmentRepository.loadProfile` → `WorkerProfile`) with `Source.DEFAULT` and `Source.CACHE` fallback for the Profile screen
+- [x] Worker password change (`AssignmentRepository.changePassword`: `reauthenticate` with `EmailAuthProvider` then `updatePassword`; 12-character minimum enforced client-side and weak/incorrect-credential errors mapped in `WorkerViewModel`)
 
 *Note: `saveInvestigation` currently writes the inspection directly to Firestore and updates the parent investigation status; the Room store and WorkManager sync queue are still pending.*
 

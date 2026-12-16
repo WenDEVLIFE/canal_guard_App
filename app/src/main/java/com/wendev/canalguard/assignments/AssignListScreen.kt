@@ -125,9 +125,7 @@ public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, on
     Column(modifier.fillMaxSize()) {
         CanalGuardTopAppBar(
             title = assignment.location.name,
-            navigationIcon = {
-                CanalGuardTextButton(text = "Back", onClick = onBack)
-            },
+            onBack = onBack,
         )
         Column(
             modifier = Modifier

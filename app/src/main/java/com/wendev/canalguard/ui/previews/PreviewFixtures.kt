@@ -2,6 +2,7 @@ package com.wendev.canalguard.ui.previews
 
 import com.wendev.canalguard.assignments.Assignment
 import com.wendev.canalguard.assignments.LocationSnapshot
+import com.wendev.canalguard.assignments.WorkerProfile
 
 internal fun previewAssignment(
     id: String = "inv-001",
@@ -51,4 +52,18 @@ internal fun previewAssignments(): List<Assignment> = listOf(
         dueDate = "2026-12-21T13:30:00Z",
         status = "in_progress",
     ),
+)
+
+internal fun previewWorkerProfile(
+    name: String = "Nele Litoriya",
+    email: String = "worker@canalguard.app",
+    role: String = "worker",
+    enabled: Boolean = true,
+    uid: String = "worker-001",
+): WorkerProfile = WorkerProfile(
+    uid = uid,
+    name = name,
+    email = email,
+    role = role,
+    enabled = enabled,
 )

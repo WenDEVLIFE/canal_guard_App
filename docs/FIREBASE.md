@@ -25,7 +25,8 @@ Android currently ships the hosted-test config from `app/google-services.json` a
   - Profile disabled: `WorkerDisabledException` — "This worker account is disabled. Contact your supervisor."
   - Both extend `WorkerAccessException`, which `WorkerViewModel` catches to display `error.message`.
 - Sign-in (`AssignmentRepository.signIn`): email/password sign-in, force token refresh `getIdToken(true)`, read `users/{uid}` with `Source.DEFAULT`, run the gate. Any failure after Auth sign-in signs out (`auth.signOut()`) and rethrows so no half-session remains.
-- There is no sign-up, password reset, or provisioning surface in the app.
+- There is no sign-up, forgot-password reset, or provisioning surface in the app. Signed-in workers can change their password from Settings → Change password: `AssignmentRepository.changePassword` re-authenticates with `EmailAuthProvider.getCredential(email, currentPassword)` and then calls `user.updatePassword(newPassword)`.
+- Profile (`AssignmentRepository.loadProfile`): reads `users/{uid}` with `Source.DEFAULT` and falls back to `Source.CACHE` on exception. Maps `name` (or `displayName`, else `"Worker"`), `email` (or the Auth email, else `""`), `role` (or `"worker"`), `enabled` (default `true`), and the Auth `uid` into `WorkerProfile`.
 
 ## Session behaviour
 
@@ -44,7 +45,7 @@ Android currently ships the hosted-test config from `app/google-services.json` a
 
 ## Initialization flow
 
-`MainActivity.onCreate` → `installSplashScreen()` → `FirebaseConfig.initialize(this)` (auto-init from `google-services.json`, otherwise `BuildConfig.FIREBASE_*` fallback from `local.properties`/environment; returns `configured = false` if nothing is available) → `WorkerViewModel.factory(configured)` → `WorkerApp` collecting `uiState` with `collectAsStateWithLifecycle()`.
+`MainActivity.onCreate` → `installSplashScreen()` → `FirebaseConfig.initialize(this)` (auto-init from `google-services.json`, otherwise `BuildConfig.FIREBASE_*` fallback from `local.properties`/environment; returns `configured = false` if nothing is available) + `ThemePreferences(applicationContext)` → `WorkerViewModel.factory(configured, themePreferences)` → `WorkerApp` collecting `uiState` with `collectAsStateWithLifecycle()` and applying `CanalGuardTheme(themeMode = state.themeMode)` around the Scaffold and alert dialog.
 
 ## State management
 
@@ -53,14 +54,23 @@ Android currently ships the hosted-test config from `app/google-services.json` a
 | Field | Purpose |
 |---|---|
 | `configured` | Firebase initialization succeeded |
-| `screen` | `WorkerScreen`: `Loading`, `SignIn`, `Assignments`, `Detail(assignment)`, `Scan(assignment)` |
+| `screen` | `WorkerScreen`: `Loading`, `SignIn`, `Assignments`, `Detail(assignment)`, `Scan(assignment)`, `ScanEntry`, `Records`, `Settings`, `About`, `Profile`, `ChangePassword` |
 | `assignments` | Active assignments for the signed-in worker |
 | `message` | Inline status/error copy for the current screen |
 | `showingCachedAssignments` | Assignments came from Firestore cache |
 | `isSigningIn` / `isSigningOut` | Loading flags for sign-in and sign-out controls |
 | `alert` | `WorkerAlert(title, message)` shown in `CanalGuardAlertDialog` |
+| `themeMode` | `CanalGuardThemeMode` (`Light` / `System` / `Dark`), initialized from `ThemePreferences` and applied by `CanalGuardTheme` |
+| `profile` | `WorkerProfile?` from `loadProfile` for the Profile screen |
+| `isLoadingProfile` / `profileError` | Loading flag and retryable error copy for profile loading |
+| `isChangingPassword` / `changePasswordError` | Loading flag and validation/Firebase error copy for the Change password screen |
 
-Actions: `signIn`, `signOut`, `dismissAlert`, `refreshAssignments`, `openAssignment`, `backToAssignments`, `startScan`, `backToDetail`, `saveInvestigation`; `restoreSession` runs internally when a stored session exists. Sign-in and sign-out set alerts on completion (including the offline sign-out warning), and `CanalGuardAlertDialog` is rendered from `state.alert`.
+Actions: `signIn`, `signOut`, `dismissAlert`, `refreshAssignments`, `openAssignment`, `backToAssignments`, `openHome`, `openScanTab`, `openRecords`, `openSettings`, `setThemeMode`, `openAbout`, `openProfile`, `retryProfile`, `openChangePassword`, `backToSettings`, `changePassword`, `startScan`, `backToDetail`, `saveInvestigation`; `restoreSession` runs internally when a stored session exists. Sign-in, sign-out, and password change set alerts on completion (including the offline sign-out warning), and `CanalGuardAlertDialog` is rendered from `state.alert`.
+
+- `setThemeMode` persists the selection through `ThemePreferences` and updates `themeMode`; sign-out leaves the persisted theme untouched.
+- `openSettings` triggers `loadProfile` for the Settings profile header when `profile` is null and `isLoadingProfile` is false. `openProfile` / `retryProfile` call `AssignmentRepository.loadProfile`; failures set `profileError` to "Could not load your profile. Try again." and keep the Profile screen with a Try again action.
+- `changePassword` validates locally first (current password present, new password at least 12 characters, confirmation matches, new differs from current), then calls `AssignmentRepository.changePassword`. `FirebaseAuthInvalidCredentialsException` maps to "Current password is incorrect." and `FirebaseAuthWeakPasswordException` to "Use a stronger password (at least 12 characters)."; success returns to Settings with a "Password updated" alert.
+- Settings sub-screens (`About`, `Profile`, `ChangePassword`) hide the bottom navigation and return via `backToSettings`.
 
 ## Related references
 

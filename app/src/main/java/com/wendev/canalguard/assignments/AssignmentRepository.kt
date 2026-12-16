@@ -1,5 +1,6 @@
 package com.wendev.canalguard.assignments
 
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
@@ -33,6 +34,14 @@ data class Assignment(
 data class AssignmentLoad(
     val assignments: List<Assignment>,
     val fromCache: Boolean,
+)
+
+data class WorkerProfile(
+    val uid: String,
+    val name: String,
+    val email: String,
+    val role: String,
+    val enabled: Boolean,
 )
 
 open class WorkerAccessException(message: String) : Exception(message)
@@ -153,6 +162,38 @@ class AssignmentRepository(
                     .thenBy { it.id },
             )
         return AssignmentLoad(assignments, fromCache)
+    }
+
+    suspend fun loadProfile(): WorkerProfile {
+        val user = auth.currentUser ?: error("Sign in to load your profile.")
+        val profile = try {
+            firestore.collection("users").document(user.uid).get(Source.DEFAULT).await()
+        } catch (_: Exception) {
+            firestore.collection("users").document(user.uid).get(Source.CACHE).await()
+        }
+        val name = profile.getString("name")?.takeIf { it.isNotBlank() }
+            ?: profile.getString("displayName")?.takeIf { it.isNotBlank() }
+            ?: "Worker"
+        val email = profile.getString("email")?.takeIf { it.isNotBlank() }
+            ?: user.email
+            ?: ""
+        val role = profile.getString("role")?.takeIf { it.isNotBlank() } ?: "worker"
+        val enabled = profile.getBoolean("enabled") ?: true
+        return WorkerProfile(
+            uid = user.uid,
+            name = name,
+            email = email,
+            role = role,
+            enabled = enabled,
+        )
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String) {
+        val user = auth.currentUser ?: error("Sign in to change your password.")
+        val email = user.email?.takeIf { it.isNotBlank() }
+            ?: error("This account has no email address.")
+        user.reauthenticate(EmailAuthProvider.getCredential(email, currentPassword)).await()
+        user.updatePassword(newPassword).await()
     }
 
     private fun priorityRank(priority: String): Int = when (priority) {

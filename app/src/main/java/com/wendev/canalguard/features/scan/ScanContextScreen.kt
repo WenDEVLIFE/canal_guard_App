@@ -22,7 +22,6 @@ import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
-import com.wendev.canalguard.ui.components.CanalGuardTextButton
 import com.wendev.canalguard.ui.components.CanalGuardTextField
 import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
 import com.wendev.canalguard.ui.previews.PreviewSurface
@@ -45,9 +44,7 @@ public fun ScanContextScreen(
     Column(modifier.fillMaxSize()) {
         CanalGuardTopAppBar(
             title = "New investigation",
-            navigationIcon = {
-                CanalGuardTextButton(text = "Back", onClick = onBack)
-            },
+            onBack = onBack,
         )
         Column(
             modifier = Modifier
