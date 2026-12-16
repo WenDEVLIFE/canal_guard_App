@@ -36,7 +36,9 @@ public fun AssignmentListScreen(
     showingCachedAssignments: Boolean,
     onRefresh: () -> Unit,
     onOpen: (Assignment) -> Unit,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
+    isSigningOut: Boolean = false,
 ) {
     val colors = MaterialTheme.canalGuardColors
     Column(modifier.fillMaxSize()) {
@@ -65,6 +67,13 @@ public fun AssignmentListScreen(
             CanalGuardTextButton(
                 text = "Refresh assignments",
                 onClick = onRefresh,
+                enabled = !isSigningOut,
+            )
+            CanalGuardTextButton(
+                text = if (isSigningOut) "Signing out…" else "Sign out",
+                onClick = onSignOut,
+                enabled = !isSigningOut,
+                color = colors.severe,
             )
             message?.let {
                 CanalGuardMetaText(
@@ -209,6 +218,7 @@ private fun AssignmentListScreenPreview() {
             showingCachedAssignments = true,
             onRefresh = {},
             onOpen = {},
+            onSignOut = {},
         )
     }
 }

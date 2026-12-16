@@ -28,6 +28,7 @@ hex colours.
 | `CameraControls.kt` | `CanalGuardShutter(onClick, modifier, enabled, contentDescription)`, `CanalGuardTorchToggle(torchOn, onToggle, modifier, contentDescription)`, `CanalGuardFramingHint(text, modifier)`, `CanalGuardCameraModeBanner(mode, modifier)` | §4.3 camera. Shutter: 72dp Canvas circle, 4dp ink ring (`line` when disabled), 56dp surface disc, default `shutter_description`. Torch: 48dp disc, filled ink when on, outline when off, 24dp Solar Icons flashlight/flashlight-on icon, default `torch_on`/`torch_off`. Framing hint: paper 90% pill, body 16, 16/8 padding. Mode banner: 40dp ink bar, uppercase surface `meta` 600 with 1sp tracking. |
 | `Rows.kt` | `CanalGuardNoteRow(label, value, onClick, modifier)`, `CanalGuardRecordRow(canalName, timestamp, severity, severityLabel, onClick, modifier, syncText, syncState)` | §3 note row: 56dp, 8dp radius, surface + 1dp line, `meta` label, `body` value, 16dp Solar Icons chevron, merged semantics, button role. Record row: 88dp, 8dp radius, surface + 1dp line, 12dp vertical / 16dp horizontal padding; line 1 canal name + `CanalGuardSeverityChip`, line 2 timestamp + optional 6dp sync dot and sync text. |
 | `Card.kt` | `CanalGuardCard(modifier, onClick, content)` | Surface card: 8dp radius, 1dp line border, 16dp inner padding, zero elevation; button role when `onClick` is non-null and content is `ColumnScope`. |
+| `AlertDialog.kt` | `CanalGuardAlertDialog(title, message, onDismissRequest, modifier, confirmText)` | Modal alert for session and sync outcomes: Material 3 `AlertDialog` with 12dp sheet radius, surface container, ink `section` title and `body` text, zero tonal elevation, and an `OK` `CanalGuardTextButton` confirm action (label overridable via `confirmText`). |
 
 ## Default strings
 
@@ -50,7 +51,7 @@ Preview support lives in `ui/previews/`:
 
 - `PreviewSurface.kt` — `PreviewSurface(modifier, content)` wraps preview content in `CanalGuardTheme` on the `paper` surface.
 - `PreviewFixtures.kt` — internal sample `Assignment` fixtures (`previewAssignment`, `previewAssignments`) for screen previews.
-- `ComponentPreviews.kt` — parameterless `@Preview` wrappers covering every component in `ui/components/` and its meaningful variants, plus the `Typography` preview showing all eight text roles (`display`, `title`, `section`, `body`, `meta`, `caption`, `numericLarge`, `numericMeta`). Component previews belong here, not in the component source files.
+- `ComponentPreviews.kt` — parameterless `@Preview` wrappers covering every component in `ui/components/` and its meaningful variants (including the `Alert dialog` preview for `CanalGuardAlertDialog`), plus the `Typography` preview showing all eight text roles (`display`, `title`, `section`, `body`, `meta`, `caption`, `numericLarge`, `numericMeta`). Component previews belong here, not in the component source files.
 
 Screen previews are colocated with their screens (`SignInScreenPreview`, `AssignmentListScreenPreview`, `AssignmentDetailScreenPreview`, `ScanContextScreenPreview`, plus message/error variants). All `@Preview` wrappers must be parameterless and never annotate a screen composable that has required parameters directly; use `PreviewSurface`, `remember { mutableStateOf(...) }` for interactive controls, and realistic English fixture data.
 

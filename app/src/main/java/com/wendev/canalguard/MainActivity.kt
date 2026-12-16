@@ -3,128 +3,113 @@ package com.wendev.canalguard
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.wendev.canalguard.assignments.Assignment
-import com.wendev.canalguard.assignments.AssignmentLoad
-import com.wendev.canalguard.assignments.AssignmentRepository
-import com.wendev.canalguard.assignments.WrongRoleException
-import com.wendev.canalguard.firebase.FirebaseConfig
-import com.wendev.canalguard.ui.theme.CanalGuardTheme
-import kotlinx.coroutines.launch
-import com.wendev.canalguard.features.auth.SignInScreen
-import com.wendev.canalguard.features.scan.ScanContextScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wendev.canalguard.assignments.AssignmentDetailScreen
 import com.wendev.canalguard.assignments.AssignmentListScreen
+import com.wendev.canalguard.features.auth.SignInScreen
+import com.wendev.canalguard.features.scan.ScanContextScreen
+import com.wendev.canalguard.firebase.FirebaseConfig
+import com.wendev.canalguard.ui.components.CanalGuardAlertDialog
+import com.wendev.canalguard.ui.components.CanalGuardMetaText
+import com.wendev.canalguard.ui.theme.CanalGuardSpacing
+import com.wendev.canalguard.ui.theme.CanalGuardTheme
+import com.wendev.canalguard.ui.theme.canalGuardColors
+import com.wendev.canalguard.worker.WorkerScreen
+import com.wendev.canalguard.worker.WorkerViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         val configured = FirebaseConfig.initialize(this)
-        setContent { CanalGuardTheme { WorkerApp(configured) } }
-    }
-}
-
-private sealed interface AppScreen {
-    data object SignIn : AppScreen
-    data object Assignments : AppScreen
-    data class Detail(val assignment: Assignment) : AppScreen
-    data class Scan(val assignment: Assignment) : AppScreen
-}
-
-@Composable
-private fun WorkerApp(configured: Boolean) {
-    val repository = remember { if (configured) AssignmentRepository() else null }
-    var screen by remember { mutableStateOf<AppScreen>(AppScreen.SignIn) }
-    var assignments by remember { mutableStateOf<List<Assignment>>(emptyList()) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var showingCachedAssignments by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    fun loadAssignments() {
-        val repo = repository ?: return
-        scope.launch {
-            message = null
-            try {
-                val result: AssignmentLoad = repo.loadActiveAssignments()
-                assignments = result.assignments
-                showingCachedAssignments = result.fromCache
-                if (result.fromCache) message = "Showing cached assignments. Reconnect to refresh."
-                screen = AppScreen.Assignments
-            } catch (_: Exception) {
-                message = "Could not load assignments. Try again."
+        setContent {
+            CanalGuardTheme {
+                val factory = remember(configured) { WorkerViewModel.factory(configured) }
+                val viewModel: WorkerViewModel = viewModel(factory = factory)
+                WorkerApp(viewModel)
             }
         }
     }
+}
+
+@Composable
+private fun WorkerApp(viewModel: WorkerViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold { padding ->
-        when (val current = screen) {
-            AppScreen.SignIn -> SignInScreen(
-                configured = configured,
-                message = message,
-                onSignIn = { email, password ->
-                    repository?.let { repo ->
-                        scope.launch {
-                            message = null
-                            try {
-                                repo.signIn(email, password)
-                                loadAssignments()
-                            } catch (error: WrongRoleException) {
-                                message = error.message
-                            } catch (_: Exception) {
-                                message = "Could not sign in. Check your connection and credentials."
-                            }
-                        }
-                    }
-                },
+        when (val current = state.screen) {
+            WorkerScreen.Loading -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.canalGuardColors.waterInk)
+                    CanalGuardMetaText(
+                        text = "Restoring your session…",
+                        color = MaterialTheme.canalGuardColors.inkMuted,
+                    )
+                }
+            }
+            WorkerScreen.SignIn -> SignInScreen(
+                configured = state.configured,
+                message = state.message,
+                onSignIn = viewModel::signIn,
                 modifier = Modifier.padding(padding),
+                isLoading = state.isSigningIn,
             )
-            AppScreen.Assignments -> AssignmentListScreen(
-                assignments = assignments,
-                message = message,
-                showingCachedAssignments = showingCachedAssignments,
-                onRefresh = ::loadAssignments,
-                onOpen = { screen = AppScreen.Detail(it) },
+            WorkerScreen.Assignments -> AssignmentListScreen(
+                assignments = state.assignments,
+                message = state.message,
+                showingCachedAssignments = state.showingCachedAssignments,
+                onRefresh = viewModel::refreshAssignments,
+                onOpen = viewModel::openAssignment,
+                onSignOut = viewModel::signOut,
                 modifier = Modifier.padding(padding),
+                isSigningOut = state.isSigningOut,
             )
-            is AppScreen.Detail -> AssignmentDetailScreen(
+            is WorkerScreen.Detail -> AssignmentDetailScreen(
                 assignment = current.assignment,
-                onBack = { screen = AppScreen.Assignments },
-                onStartScan = { screen = AppScreen.Scan(current.assignment) },
+                onBack = viewModel::backToAssignments,
+                onStartScan = { viewModel.startScan(current.assignment) },
                 modifier = Modifier.padding(padding),
             )
-            is AppScreen.Scan -> ScanContextScreen(
+            is WorkerScreen.Scan -> ScanContextScreen(
                 assignment = current.assignment,
-                message = message,
-                onBack = { screen = AppScreen.Detail(current.assignment) },
+                message = state.message,
+                onBack = { viewModel.backToDetail(current.assignment) },
                 onSave = { inspectionId, note ->
-                    repository?.let { repo ->
-                        scope.launch {
-                            try {
-                                repo.saveInvestigation(current.assignment, inspectionId, note)
-                                message = "Investigation queued with its assignment, location, and note."
-                                screen = AppScreen.Assignments
-                            } catch (_: Exception) {
-                                message = "Could not sync this investigation. Retry when connected; its ID is preserved."
-                            }
-                        }
-                    }
+                    viewModel.saveInvestigation(current.assignment, inspectionId, note)
                 },
                 modifier = Modifier.padding(padding),
             )
         }
     }
+
+    state.alert?.let { alert ->
+        CanalGuardAlertDialog(
+            title = alert.title,
+            message = alert.message,
+            onDismissRequest = viewModel::dismissAlert,
+        )
+    }
 }
-
-
-
-

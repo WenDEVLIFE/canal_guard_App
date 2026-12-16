@@ -40,6 +40,7 @@ public fun SignInScreen(
     message: String?,
     onSignIn: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -75,6 +76,7 @@ public fun SignInScreen(
             onValueChange = { email = it },
             label = "Email",
             modifier = Modifier.fillMaxWidth(),
+            enabled = !isLoading,
             singleLine = true,
         )
         CanalGuardPasswordField(
@@ -82,6 +84,7 @@ public fun SignInScreen(
             onValueChange = { password = it },
             label = "Password",
             modifier = Modifier.fillMaxWidth(),
+            enabled = !isLoading,
         )
         message?.let {
             CanalGuardMetaText(
@@ -93,6 +96,7 @@ public fun SignInScreen(
             text = "Sign in",
             onClick = { onSignIn(email.trim(), password) },
             enabled = configured && email.isNotBlank() && password.isNotBlank(),
+            loading = isLoading,
         )
     }
 }
@@ -117,6 +121,19 @@ private fun SignInScreenErrorPreview() {
             configured = false,
             message = "Could not sign in. Check your connection and credentials.",
             onSignIn = { _, _ -> },
+        )
+    }
+}
+
+@Preview(name = "Sign in — loading", showBackground = true, widthDp = 360, heightDp = 640)
+@Composable
+private fun SignInScreenLoadingPreview() {
+    PreviewSurface {
+        SignInScreen(
+            configured = true,
+            message = null,
+            onSignIn = { _, _ -> },
+            isLoading = true,
         )
     }
 }

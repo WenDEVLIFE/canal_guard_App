@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.wendev.canalguard.ui.components.CanalGuardAlertDialog
 import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCameraModeBanner
 import com.wendev.canalguard.ui.components.CanalGuardCaptionText
@@ -352,6 +353,18 @@ private fun CanalGuardCardPreview() {
                 CanalGuardTitleText(text = "Open assignment")
             }
         }
+    }
+}
+
+@Preview(name = "Alert dialog", showBackground = true, widthDp = 360, heightDp = 360)
+@Composable
+private fun CanalGuardAlertDialogPreview() {
+    PreviewSurface {
+        CanalGuardAlertDialog(
+            title = "Signed in",
+            message = "Your worker session is active.",
+            onDismissRequest = {},
+        )
     }
 }
 

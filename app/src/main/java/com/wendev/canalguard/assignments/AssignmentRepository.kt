@@ -6,6 +6,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class LocationSnapshot(
     val name: String,
@@ -48,6 +49,40 @@ class AssignmentRepository(
             auth.signOut()
             throw WrongRoleException()
         }
+    }
+
+    fun hasStoredSession(): Boolean = auth.currentUser != null
+
+    suspend fun restoreSession() {
+        val user = auth.currentUser ?: return
+        val role = try {
+            user.getIdToken(false).await().claims["role"] as? String
+                ?: firestore.collection("users").document(user.uid).get(Source.DEFAULT).await().getString("role")
+        } catch (_: Exception) {
+            null
+        }
+        if (role != null && role != "worker") {
+            auth.signOut()
+            throw WrongRoleException()
+        }
+    }
+
+    suspend fun signOut(): Boolean {
+        val user = auth.currentUser ?: return true
+        var remoteReached = false
+        try {
+            withTimeoutOrNull(5_000) {
+                remoteReached = runCatching { user.getIdToken(true).await() }.isSuccess
+            }
+        } catch (_: Exception) {
+            remoteReached = false
+        } finally {
+            auth.signOut()
+            runCatching {
+                withTimeoutOrNull(5_000) { firestore.clearPersistence().await() }
+            }
+        }
+        return remoteReached
     }
 
     suspend fun loadActiveAssignments(): AssignmentLoad {
