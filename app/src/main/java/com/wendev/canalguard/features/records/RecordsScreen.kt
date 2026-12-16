@@ -1,37 +1,43 @@
 package com.wendev.canalguard.features.records
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import com.wendev.canalguard.ui.components.CanalGuardBodyText
-import com.wendev.canalguard.ui.components.CanalGuardCard
+import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
 import com.wendev.canalguard.ui.previews.PreviewSurface
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
-import com.wendev.canalguard.ui.theme.canalGuardColors
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.linear.DocumentText
 
 @Composable
-public fun RecordsScreen(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.canalGuardColors
+public fun RecordsScreen(
+    modifier: Modifier = Modifier,
+    onScan: () -> Unit = {},
+) {
     Column(modifier.fillMaxSize()) {
         CanalGuardTopAppBar(title = "Records")
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(CanalGuardSpacing.md),
+            contentAlignment = Alignment.Center,
         ) {
-            CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                CanalGuardBodyText(
-                    text = "No scans yet. Start with Scan canal.",
-                    color = colors.ink,
-                )
-            }
+            CanalGuardEmptyState(
+                icon = SolarIcons.Linear.DocumentText,
+                title = "No scans yet",
+                message = "Your saved scans will appear here. Start with Scan canal.",
+                actionText = "Scan canal",
+                onAction = onScan,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -40,6 +46,6 @@ public fun RecordsScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun RecordsScreenPreview() {
     PreviewSurface {
-        RecordsScreen()
+        RecordsScreen(onScan = {})
     }
 }

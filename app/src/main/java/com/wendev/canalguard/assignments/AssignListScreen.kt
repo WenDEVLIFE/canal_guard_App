@@ -1,21 +1,32 @@
 package com.wendev.canalguard.assignments
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCard
+import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
 import com.wendev.canalguard.ui.components.CanalGuardSectionText
@@ -26,8 +37,14 @@ import com.wendev.canalguard.ui.components.SyncPillState
 import com.wendev.canalguard.ui.previews.PreviewSurface
 import com.wendev.canalguard.ui.previews.previewAssignment
 import com.wendev.canalguard.ui.previews.previewAssignments
+import com.wendev.canalguard.ui.theme.CanalGuardRadii
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
 import com.wendev.canalguard.ui.theme.canalGuardColors
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.core.SolarIcon
+import io.github.wolfeleo2.solaricons.linear.ClipboardList
+import io.github.wolfeleo2.solaricons.linear.MapPoint
+import io.github.wolfeleo2.solaricons.linear.Route
 
 @Composable
 public fun AssignmentListScreen(
@@ -48,35 +65,54 @@ public fun AssignmentListScreen(
                 .padding(horizontal = CanalGuardSpacing.md, vertical = CanalGuardSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
         ) {
-            CanalGuardMetaText(
-                text = "Active assignments are cached on this device for offline use.",
-                color = colors.inkMuted,
-            )
-            if (showingCachedAssignments) {
-                CanalGuardSyncPill(
-                    state = SyncPillState.Offline,
-                    text = "Offline · cached",
-                )
-                CanalGuardMetaText(
-                    text = "Offline: showing the last synced assignment details.",
-                    color = colors.inkMuted,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xxs),
+                ) {
+                    CanalGuardMetaText(
+                        text = if (assignments.size == 1) {
+                            "1 active assignment"
+                        } else {
+                            "${assignments.size} active assignments"
+                        },
+                        color = colors.inkMuted,
+                    )
+                    if (showingCachedAssignments) {
+                        CanalGuardSyncPill(
+                            state = SyncPillState.Offline,
+                            text = "Offline · cached",
+                        )
+                    }
+                }
+                CanalGuardTextButton(
+                    text = "Refresh",
+                    onClick = onRefresh,
                 )
             }
-            CanalGuardTextButton(
-                text = "Refresh assignments",
-                onClick = onRefresh,
-            )
             message?.let {
                 CanalGuardMetaText(
                     text = it,
-                    color = colors.severe,
+                    color = if (it.startsWith("Showing cached")) colors.inkMuted else colors.severe,
                 )
             }
             if (assignments.isEmpty()) {
-                CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                    CanalGuardBodyText(
-                        text = "No assignments yet. Your supervisor will assign work.",
-                        color = colors.ink,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CanalGuardEmptyState(
+                        icon = SolarIcons.Linear.ClipboardList,
+                        title = "No assignments yet",
+                        message = "No assigned work right now. Your supervisor will assign work; refresh when connected.",
+                        actionText = "Refresh",
+                        onAction = onRefresh,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             } else {
@@ -88,30 +124,10 @@ public fun AssignmentListScreen(
                     verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
                 ) {
                     items(assignments, key = { it.id }) { assignment ->
-                        CanalGuardCard(
-                            modifier = Modifier.fillMaxWidth(),
+                        AssignmentCard(
+                            assignment = assignment,
                             onClick = { onOpen(assignment) },
-                        ) {
-                            CanalGuardSectionText(
-                                text = assignment.location.name,
-                                color = colors.ink,
-                            )
-                            CanalGuardMetaText(
-                                text = "${assignment.location.siteType} · ${assignment.priority}",
-                                color = colors.inkMuted,
-                                modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
-                            )
-                            CanalGuardBodyText(
-                                text = assignment.work,
-                                color = colors.ink,
-                                modifier = Modifier.padding(top = CanalGuardSpacing.xs),
-                            )
-                            CanalGuardMetaText(
-                                text = assignment.location.directions,
-                                color = colors.inkMuted,
-                                modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -136,15 +152,44 @@ public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, on
             verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
         ) {
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                CanalGuardMetaText(
-                    text = "${assignment.location.siteType} · ${assignment.status} · ${assignment.priority}",
-                    color = colors.inkMuted,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(CanalGuardRadii.control))
+                            .background(colors.water.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SolarIcon(
+                            icon = SolarIcons.Linear.MapPoint,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            primaryColor = colors.waterInk,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(CanalGuardSpacing.sm))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xxs),
+                    ) {
+                        CanalGuardBodyText(
+                            text = assignment.location.siteType.replace('_', ' '),
+                            color = colors.ink,
+                        )
+                        CanalGuardMetaText(
+                            text = "${assignmentStatusLabel(assignment.status)} · ${assignmentPriorityLabel(assignment.priority)} priority",
+                            color = colors.inkMuted,
+                        )
+                    }
+                }
                 assignment.location.canalName?.let {
                     CanalGuardBodyText(
                         text = "Canal: $it",
                         color = colors.ink,
-                        modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                        modifier = Modifier.padding(top = CanalGuardSpacing.sm),
                     )
                 }
                 assignment.location.latitude?.let { latitude ->
@@ -152,31 +197,71 @@ public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, on
                         CanalGuardMetaText(
                             text = "Coordinates: $latitude, $longitude",
                             color = colors.inkMuted,
-                            modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
+                            modifier = Modifier.padding(top = CanalGuardSpacing.xs),
                         )
                     }
                 }
             }
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                CanalGuardSectionText(
-                    text = "Directions",
-                    color = colors.ink,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(CanalGuardRadii.control))
+                            .background(colors.water.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SolarIcon(
+                            icon = SolarIcons.Linear.Route,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            primaryColor = colors.waterInk,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(CanalGuardSpacing.sm))
+                    CanalGuardSectionText(
+                        text = "Directions",
+                        color = colors.ink,
+                    )
+                }
                 CanalGuardBodyText(
                     text = assignment.location.directions,
                     color = colors.ink,
-                    modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                    modifier = Modifier.padding(top = CanalGuardSpacing.sm),
                 )
             }
             CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                CanalGuardSectionText(
-                    text = "Requested work",
-                    color = colors.ink,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(CanalGuardRadii.control))
+                            .background(colors.water.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SolarIcon(
+                            icon = SolarIcons.Linear.ClipboardList,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            primaryColor = colors.waterInk,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(CanalGuardSpacing.sm))
+                    CanalGuardSectionText(
+                        text = "Requested work",
+                        color = colors.ink,
+                    )
+                }
                 CanalGuardBodyText(
                     text = assignment.work,
                     color = colors.ink,
-                    modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                    modifier = Modifier.padding(top = CanalGuardSpacing.sm),
                 )
                 if (assignment.instructions.isNotBlank()) {
                     CanalGuardMetaText(

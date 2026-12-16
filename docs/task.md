@@ -1,13 +1,13 @@
 # CanalGuard App — Task Tracker
 
-**Last Updated**: 2026-12-16  
-**Status**: Implementation In Progress — theme (light/dark/system with persistence), component library, shared Firebase context, worker-only auth gate, ViewModel state management, assignment list/detail/scan-context flows, the Home/Scan/Records/Settings bottom navigation shell, and the modern Settings menu (profile header card, icon menu rows for Profile, Change password, and About the app, Theme chips, severe Sign out row) are implemented; camera, records persistence, Room sync, and AI inference remain.
+**Last Updated**: 2026-12-17  
+**Status**: Implementation In Progress — theme (light/dark/system with persistence), component library, shared Firebase context, worker-only auth gate, ViewModel state management, worker dashboard Home tab, separate Assigned work tab, assignment list/detail/scan-context flows, the Home/Assigned/Scan/Records/Settings bottom navigation shell, modernized worker UI (12dp control / 16dp card-and-sheet radii, pill-indicator bottom navigation, shared `EmptyState`, shared `AssignmentCard`, polished sign-in card and empty states), and the modern Settings menu (profile header card, icon menu rows for Profile, Change password, and About the app, Theme chips, severe Sign out row) are implemented; camera, records persistence, Room sync, and AI inference remain.
 
 ## Overview
 
 This task tracker organizes implementation work across three domains: **UI (Jetpack Compose)**, **Backend (Firebase/Room)**, and **AI Integration (TFLite inference)**. Each domain has independent progress tracking with shared dependencies.
 
-**Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes. On the emulator, a cold start with cleared app data shows the Sign in screen (no Firebase configuration warning) and a cold start with a persisted session restores the cached assignments offline; Settings renders the modern profile header card (cached worker initials, name, email) above the grouped icon menu rows, Theme card with Light/System/Dark chips, and severe Sign out row; Profile renders the hero card (initials, name, email, Worker · Active) above the Name/Email/Role/Account/Worker ID rows, Change password opens its form, and Light/System/Dark persists across a cold restart (verified via SharedPreferences), with no crashes. Real worker sign-in/password change/sign-out still needs verified credentials. See `docs/FIREBASE.md` for the shared Firebase contract.
+**Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes. On the emulator (Pixel Tablet, dark theme, persisted offline worker session), a fresh install and cold launch restored the cached worker profile and assignments onto the modernized Home dashboard: "Dashboard" app bar, 16dp-radius waterInk profile hero (initials "CW", name/email, SemiBold tracked "WORKER DASHBOARD" label), `Offline · cached` pill + Refresh + cached message, 16dp-radius Assigned work / In progress metric tiles, "Scan canal" primary button, Assigned work section with View all and centered 72dp-badge EmptyState ("No assignments yet" + Refresh), and a 5-tab bottom bar Home / Assigned / Scan / Records / Settings with a water-14% pill indicator behind the active icon. Tapping Assigned renders "0 active assignments" + Offline · cached + Refresh + the centered EmptyState; Scan renders "Scan canal" with the centered "No scan in progress" EmptyState; Records renders the centered "No scans yet" EmptyState and its "Scan canal" action opens the Scan tab; Scan's "Go to assignments" opens the Assigned tab; Settings renders the profile header card (16dp), grouped icon menu rows, Theme chips, and severe Sign out row; no FATAL exceptions in logcat. Earlier session checks also verified the sign-in screen with cleared data, Profile/Change password/About sub-screens, and Light/System/Dark persistence. Real worker sign-in/password change/sign-out still needs verified credentials. See `docs/FIREBASE.md` for the shared Firebase contract.
 
 ---
 
@@ -27,7 +27,8 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 2. UI Component Library
-- [x] Build reusable components in `ui/components/`: logo, text fields, buttons, top app bar, bottom navigation (`CanalGuardBottomNav` with Home, Scan, Records, Settings tabs), severity chip, metric tile, coverage bar, mode segmented control, sync pill, filter chip, camera controls, note/record rows, and card
+- [x] Build reusable components in `ui/components/`: logo, text fields, buttons, top app bar, bottom navigation (`CanalGuardBottomNav` with five tabs: Home, Assigned, Scan, Records, Settings; labels `nav_home`/`nav_assigned`/`nav_scan`/`nav_records`/`nav_settings`; Solar Linear Home, ClipboardList, Scanner, DocumentText, Settings glyphs; centered 56dp × 32dp active pill indicator in water-14% behind 24dp icons with SemiBold waterInk labels), severity chip, metric tile, coverage bar, mode segmented control, sync pill, filter chip, camera controls, note/record rows, card, and `CanalGuardEmptyState` (72dp water-12% badge, 32dp Solar icon, centered title/message, optional 240dp-capped secondary action)
+- [x] Modernize shape tokens — `CanalGuardRadii.control` 12dp (buttons, fields, segmented control, rows, icon tiles), `CanalGuardRadii.sheet` 16dp (cards, metric tiles, hero cards, dialogs/sheets), pill 999dp; `CanalGuardCard` and `CanalGuardMetricTile` use the 16dp sheet radius with 1dp line borders and zero elevation
 - [x] Document the component catalog in `docs/COMPONENTS.md`
 - [x] Add top-level placeholder tab screens and parameterless previews: `ScanEntryScreen` (empty and assignment-picker states), `RecordsScreen` (empty state), and `SettingsScreen` (modern profile header card + grouped icon menu rows for Profile, Change password, About the app + Theme chips + severe Sign out row; default, loading-profile, and signing-out states), alongside the component previews including bottom navigation selected on Home
 - [x] Add Settings sub-screens with parameterless previews: `AboutScreen` (logo, description, safety note, version/sync info rows), `ProfileScreen` (hero card + details in loaded/loading/error states), and `ChangePasswordScreen` (default/loading/error), plus shared `SettingsValueRow`, icon-based `SettingsMenuRow`, `SettingsProfileHeader`, and `SettingsDivider` in `features/settings/SettingsComponents.kt`
@@ -51,9 +52,12 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 4. Assignment & Records List Screens
-- [x] `AssignmentListScreen` — LazyColumn of investigation cards (Home tab; Sign out moved to Settings)
-- [x] `AssignmentDetailScreen` — assignment and location snapshot details with Start scan action
-- [x] Bottom navigation shell — Home, Scan, Records, Settings tabs wired through `WorkerViewModel`; Scan tab opens an assignment picker that reuses the existing scan-context flow, Records is an empty placeholder until Room records exist, and Settings owns a modern menu with a profile header card, icon menu rows for Profile, Change password, and About the app, Theme selection, and a severe Sign out row (sub-screens hide bottom navigation)
+- [x] Worker dashboard (`WorkerDashboardScreen`, `features/dashboard/DashboardScreen.kt`) — Home tab (`WorkerScreen.Dashboard`): waterInk profile hero (avatar initials/spinner/User glyph, name, email), offline cached pill + Refresh + status message, Assigned work / In progress metric tiles, "Scan canal" primary action, and Assigned work preview (up to two cards opening detail or empty card) with "View all" opening the Assigned tab; loaded and offline-empty previews
+- [x] `AssignmentListScreen` — Assigned work tab (`WorkerScreen.Assignments`, second bottom-nav tab): top row with "N active assignments" meta + Offline · cached pill + Refresh text button, message line, centered `CanalGuardEmptyState` when empty, and a `LazyColumn` of shared `AssignmentCard` rows; Sign out lives in Settings
+- [x] `AssignmentDetailScreen` — modernized scrollable body of 16dp-radius cards: Overview (40dp `MapPoint` badge, site type, human status/priority, canal name, coordinates), Directions (32dp `Route` badge + heading), Requested work (32dp `ClipboardList` badge + heading, work, instructions), plus sticky Start scan action
+- [x] Shared `AssignmentCard` (`assignments/AssignmentCard.kt`) — 16dp `CanalGuardCard` with 40dp water-12% `ClipboardList` badge, location name + private `PriorityTag` pill (urgent severe / high moderate / normal waterInk / low minor), site type + humanized status meta, trailing `AltArrowRight`, work summary, `MapPoint` directions, optional inline action label ("Start scan" in Scan picker), and parameterless preview; reused by Dashboard, Assigned work, and Scan entry
+- [x] Modernize Dashboard, Scan entry, Records, and Sign in — dashboard uses shared `AssignmentCard` and centered EmptyState with Refresh and tracked SemiBold hero label; Scan entry uses centered EmptyState ("No scan in progress" / "Go to assignments") and assignment picker cards with "Start scan"; Records accepts optional `onScan` (wired to `WorkerViewModel.openScanTab`) and shows centered EmptyState ("No scans yet" / "Scan canal"); Sign in uses a centered full-screen paper Box with 420dp-max scrollable column, logo, and 16dp-radius surface card (title, supervisor guidance, fields, error, primary button) with clean imports and preserved logic/previews
+- [x] Bottom navigation shell — Home, Assigned, Scan, Records, Settings tabs wired through `WorkerViewModel`: `openHome()` opens Dashboard and loads the profile if needed, `openAssignments()` opens Assigned work, scan-tab "Go to assignments" opens Assigned work, restore/sign-in land on Dashboard and load cached profile/assignments, `refreshAssignments()` preserves the originating Dashboard/Assigned tab, and saving an investigation returns to Dashboard with its success message; Scan tab opens an assignment picker that reuses the existing scan-context flow, Records is an empty placeholder until Room records exist, and Settings owns a modern menu with a profile header card, icon menu rows for Profile, Change password, and About the app, Theme selection, and a severe Sign out row (sub-screens hide bottom navigation)
 - [x] Settings menu selections — modern profile header card (avatar initials, name, email, loading/fallback states) and grouped icon menu rows (Profile, Change password, About the app); `WorkerViewModel.openSettings` loads the profile for the header, Profile loads the worker profile (`users/{uid}` with `Source.DEFAULT` then `Source.CACHE` fallback) and shows a hero card plus detail rows, Change password validates locally then re-authenticates and updates the password with mapped Firebase errors, About the app shows logo/description/safety note and app/model/schema/language/pending sync rows
 - [x] Theme modes — Light/System/Dark chips in Settings update `WorkerUiState.themeMode`, persist via `ThemePreferences`, and are applied at the root `CanalGuardTheme`; previews stay deterministic light via `PreviewSurface`
 - [x] Icon back navigation — `CanalGuardTopAppBar(onBack = ...)` renders `CanalGuardBackButton` (48dp circular target, 24dp Solar Icons Linear `AltArrowLeft` in `ink`, TalkBack `nav_back` "Back") on Assignment detail, Scan context, Profile, Change password, and About; text "Back" buttons removed
@@ -82,7 +86,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ## 🔧 Backend — Firebase + Room Implementation
 
 ### 0. Shared Firebase Context & State Management
-- [x] Shared hosted test Firebase context documented (`canalguard-83330`, package `com.wendev.canalguard`, `app/google-services.json` gitignored) in `docs/FIREBASE.md` — same project as the web admin dashboard
+- [x] Shared hosted test Firebase context documented (`canalguard-83330`, package `com.wendev.canalguard`) in `docs/FIREBASE.md` — same project as the web admin dashboard
 - [x] Worker-only profile/claim/`enabled` gate aligned with the web admin provisioning contract (`AssignmentRepository.ensureWorkerAccess`; admins, missing profiles, and disabled workers rejected; sign-in signs out on failure)
 - [x] `WorkerViewModel` StateFlow state management (`WorkerUiState`, `WorkerScreen`, `WorkerAlert`, `collectAsStateWithLifecycle`)
 - [x] Sign-in loading state (`isSigningIn`) and disabled form/button handling
@@ -110,7 +114,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 - [x] Query active investigations for the signed-in worker (`assignee_uid`, status `open` / `in_progress`)
 - [x] Load assigned location snapshots with assignments
 - [ ] Cache assignments offline in Room — current implementation uses Firestore `Source.CACHE` fallback, not Room
-- [ ] Handle expired tokens gracefully
+- [ ] Handle expired tokens gracefully — `restoreSession` tolerates cached/offline token retrieval, but Firestore 403 refresh-and-retry is not implemented
 
 **Dependencies**: docs/PROJECT.MD §5 Data flow  
 **Blocked By**: None  
@@ -206,8 +210,9 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ### 2. Error Recovery & Offline Handling
 - [x] Catch Firebase auth exceptions at sign-in — `WorkerViewModel` handles `WorkerAccessException` (wrong role, missing profile, disabled worker) and generic sign-in failures with user-facing messages
 - [ ] Show "Connect once to sign in" on offline launch — generic sign-in error copy is used; no offline-specific banner
-- [ ] Handle token expiry gracefully (scans still save, sync defers)
-- [ ] Report sync failure without blocking app — current investigation-save catch shows a retry message, but no sync queue exists yet
+- [ ] Handle token expiry gracefully (scans still save, sync defers) — offline session restore exists, but scan/sync deferral awaits Room + SyncWorker
+- [x] Surface direct investigation-save failures with a retry message and preserve the generated inspection ID (`WorkerViewModel.saveInvestigation`)
+- [ ] Report background sync failures without blocking app — requires the SyncWorker queue (not yet implemented)
 
 **Dependencies**: Backend tasks  
 **Blocked By**: None  
@@ -215,7 +220,8 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 3. Build Configuration & Testing
-- [ ] Set `compileSdk 35`, `minSdk 26` in build.gradle.kts — `minSdk 26` is set, but the project currently uses `compileSdk`/`targetSdk` 37 while `docs/PROJECT.MD` specifies 35
+- [x] Set `minSdk 26` in build.gradle.kts
+- [ ] Set `compileSdk 35` (and `targetSdk`) in build.gradle.kts — project currently uses 37 while `docs/PROJECT.MD` specifies 35
 - [x] Disable release optimization for debugging (`release { optimization { enable = false } }`)
 - [ ] Unit tests: permission flow, letterbox conversion, NMS logic (only the template test exists)
 - [ ] Integration test: camera capture → inference → assessment
@@ -256,4 +262,4 @@ graph TD
 
 ---
 
-*Updated on 2026-12-16 to reflect the shared Firebase context, worker-only auth/session gate, ViewModel state management, and remaining camera/records/Room/inference work.*
+*Updated on 2026-12-17 to reflect the worker dashboard Home tab, separate Assigned work tab, modernized worker UI (shape tokens, bottom-nav pill indicator, EmptyState, shared AssignmentCard, Dashboard/Assigned/Detail/Scan/Records/Sign-in polish), shared Firebase context, worker-only auth/session gate, ViewModel state management, and remaining camera/records/Room/inference work.*

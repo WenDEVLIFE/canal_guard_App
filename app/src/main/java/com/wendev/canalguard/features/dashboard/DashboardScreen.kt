@@ -22,13 +22,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wendev.canalguard.assignments.Assignment
+import com.wendev.canalguard.assignments.AssignmentCard
 import com.wendev.canalguard.assignments.WorkerProfile
-import com.wendev.canalguard.ui.components.CanalGuardBodyText
-import com.wendev.canalguard.ui.components.CanalGuardCard
+import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardMetricTile
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
@@ -46,6 +48,7 @@ import com.wendev.canalguard.ui.theme.CanalGuardSpacing
 import com.wendev.canalguard.ui.theme.canalGuardColors
 import io.github.wolfeleo2.solaricons.SolarIcons
 import io.github.wolfeleo2.solaricons.core.SolarIcon
+import io.github.wolfeleo2.solaricons.linear.ClipboardList
 import io.github.wolfeleo2.solaricons.linear.User
 
 /**
@@ -152,15 +155,24 @@ public fun WorkerDashboardScreen(
             }
 
             if (previewItems.isEmpty()) {
-                CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                    CanalGuardBodyText(
-                        text = "No assignments yet. Your supervisor will assign work.",
-                        color = colors.ink,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = CanalGuardSpacing.md),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CanalGuardEmptyState(
+                        icon = SolarIcons.Linear.ClipboardList,
+                        title = "No assignments yet",
+                        message = "Your supervisor will assign work. Refresh when connected.",
+                        actionText = "Refresh",
+                        onAction = onRefresh,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             } else {
                 previewItems.forEach { assignment ->
-                    DashboardAssignmentCard(
+                    AssignmentCard(
                         assignment = assignment,
                         onClick = { onOpenAssignment(assignment) },
                     )
@@ -230,6 +242,8 @@ private fun DashboardProfileHero(
                 CanalGuardMetaText(
                     text = "WORKER DASHBOARD",
                     color = colors.surface.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -247,45 +261,6 @@ private fun DashboardProfileHero(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DashboardAssignmentCard(
-    assignment: Assignment,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.canalGuardColors
-    CanalGuardCard(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onClick,
-    ) {
-        CanalGuardSectionText(
-            text = assignment.location.name,
-            color = colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        CanalGuardMetaText(
-            text = "${assignment.location.siteType} · ${assignment.priority}",
-            color = colors.inkMuted,
-            modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
-        )
-        CanalGuardBodyText(
-            text = assignment.work,
-            color = colors.ink,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = CanalGuardSpacing.xs),
-        )
-        CanalGuardMetaText(
-            text = assignment.location.directions,
-            color = colors.inkMuted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
-        )
     }
 }
 

@@ -20,7 +20,8 @@ import com.wendev.canalguard.ui.theme.CanalGuardSpacing
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 /**
- * Metric tile: caption above a mono numeric value. Callers pass a localized
+ * Metric tile: 16dp radius (`CanalGuardRadii.sheet`), surface fill, 1dp line
+ * border, caption above a mono numeric value. Callers pass a localized
  * [contentDescription] such as "Coverage, 12.4 percent".
  */
 @Composable
@@ -31,7 +32,7 @@ fun CanalGuardMetricTile(
     contentDescription: String = "$caption, $value",
 ) {
     val colors = MaterialTheme.canalGuardColors
-    val shape = RoundedCornerShape(CanalGuardRadii.control)
+    val shape = RoundedCornerShape(CanalGuardRadii.sheet)
     Column(
         modifier = modifier
             .clip(shape)

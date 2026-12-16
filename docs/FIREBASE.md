@@ -8,7 +8,7 @@ This document is the Android worker client's reference for the Firebase context 
 |---|---|
 | Hosted test project | `canalguard-83330`, database `(default)` |
 | Android package | `com.wendev.canalguard` |
-| Android config | `app/google-services.json` (gitignored, never commit) |
+| Android config | `app/google-services.json` (local config; do not commit; currently tracked in this checkout — remove with `git rm --cached app/google-services.json` before release) |
 | Web admin project | Same hosted test project `canalguard-83330` |
 | Web local emulator | `demo-canalguard` (Auth `127.0.0.1:9099`, Firestore `8080`, UI `4000`; `.env.example` only, no `.env.local` checked in) |
 

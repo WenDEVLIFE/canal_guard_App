@@ -16,10 +16,10 @@ object CanalGuardSpacing {
     val xxl: Dp = 48.dp
 }
 
-// Radii from docs/UI.MD §2: 8dp controls/cards, 12dp sheets, 999dp pills.
+// Radii from docs/UI.MD §2: 12dp controls/buttons/fields, 16dp cards/sheets/hero, 999dp pills.
 object CanalGuardRadii {
-    val control: Dp = 8.dp
-    val sheet: Dp = 12.dp
+    val control: Dp = 12.dp
+    val sheet: Dp = 16.dp
     val pill: Dp = 999.dp
 }
 

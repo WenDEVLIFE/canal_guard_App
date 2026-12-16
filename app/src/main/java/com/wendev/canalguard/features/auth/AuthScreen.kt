@@ -1,16 +1,15 @@
 package com.wendev.canalguard.features.auth
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Arrangement.Absolute.Center
-import androidx.compose.foundation.layout.Arrangement.Center
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FabPosition.Companion.Center
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,12 +17,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.PlaceholderVerticalAlign.Companion.Center
-import androidx.compose.ui.text.style.LineHeightStyle.Alignment.Companion.Center
-import androidx.compose.ui.text.style.TextAlign.Companion.Center
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardLogo
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPasswordField
@@ -45,59 +42,75 @@ public fun SignInScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     val colors = MaterialTheme.canalGuardColors
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(CanalGuardSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.md),
+            .background(colors.paper),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Column(
             modifier = Modifier
+                .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .padding(vertical = CanalGuardSpacing.lg),
-            contentAlignment = Alignment.Center,
+                .verticalScroll(rememberScrollState())
+                .padding(CanalGuardSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CanalGuardLogo()
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CanalGuardLogo()
+            }
+            CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.md),
+                ) {
+                    CanalGuardTitleText(
+                        text = "Sign in to continue",
+                        color = colors.ink,
+                    )
+                    CanalGuardMetaText(
+                        text = "Use the worker account provided by your supervisor.",
+                        color = colors.inkMuted,
+                    )
+                    if (!configured) {
+                        CanalGuardMetaText(
+                            text = "Firebase is not configured for this build.",
+                            color = colors.severe,
+                        )
+                    }
+                    CanalGuardTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = "Email",
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isLoading,
+                        singleLine = true,
+                    )
+                    CanalGuardPasswordField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = "Password",
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isLoading,
+                    )
+                    message?.let {
+                        CanalGuardMetaText(
+                            text = it,
+                            color = colors.severe,
+                        )
+                    }
+                    CanalGuardPrimaryButton(
+                        text = "Sign in",
+                        onClick = { onSignIn(email.trim(), password) },
+                        enabled = configured && email.isNotBlank() && password.isNotBlank(),
+                        loading = isLoading,
+                    )
+                }
+            }
         }
-
-        CanalGuardTitleText(
-            text = "Sign in to continue",
-            color = colors.ink,
-        )
-        if (!configured) {
-            CanalGuardMetaText(
-                text = "Firebase is not configured for this build.",
-                color = colors.severe,
-            )
-        }
-        CanalGuardTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = "Email",
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !isLoading,
-            singleLine = true,
-        )
-        CanalGuardPasswordField(
-            value = password,
-            onValueChange = { password = it },
-            label = "Password",
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !isLoading,
-        )
-        message?.let {
-            CanalGuardMetaText(
-                text = it,
-                color = colors.severe,
-            )
-        }
-        CanalGuardPrimaryButton(
-            text = "Sign in",
-            onClick = { onSignIn(email.trim(), password) },
-            enabled = configured && email.isNotBlank() && password.isNotBlank(),
-            loading = isLoading,
-        )
     }
 }
 

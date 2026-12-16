@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 sealed interface WorkerScreen {
     data object Loading : WorkerScreen
     data object SignIn : WorkerScreen
+    data object Dashboard : WorkerScreen
     data object Assignments : WorkerScreen
     data object ScanEntry : WorkerScreen
     data object Records : WorkerScreen
@@ -83,7 +84,7 @@ class WorkerViewModel(
             val result = repo.loadActiveAssignments()
             _uiState.update {
                 it.copy(
-                    screen = WorkerScreen.Assignments,
+                    screen = WorkerScreen.Dashboard,
                     assignments = result.assignments,
                     showingCachedAssignments = result.fromCache,
                     message = if (result.fromCache) {
@@ -93,6 +94,7 @@ class WorkerViewModel(
                     },
                 )
             }
+            loadProfileIfNeeded()
         } catch (error: WorkerAccessException) {
             _uiState.update {
                 it.copy(
@@ -103,10 +105,11 @@ class WorkerViewModel(
         } catch (_: Exception) {
             _uiState.update {
                 it.copy(
-                    screen = WorkerScreen.Assignments,
+                    screen = WorkerScreen.Dashboard,
                     message = "Could not load assignments. Try again.",
                 )
             }
+            loadProfileIfNeeded()
         }
     }
 
@@ -145,7 +148,7 @@ class WorkerViewModel(
                 _uiState.update {
                     it.copy(
                         isSigningIn = false,
-                        screen = WorkerScreen.Assignments,
+                        screen = WorkerScreen.Dashboard,
                         assignments = result.assignments,
                         showingCachedAssignments = result.fromCache,
                         message = if (result.fromCache) {
@@ -160,7 +163,7 @@ class WorkerViewModel(
                 _uiState.update {
                     it.copy(
                         isSigningIn = false,
-                        screen = WorkerScreen.Assignments,
+                        screen = WorkerScreen.Dashboard,
                         assignments = emptyList(),
                         showingCachedAssignments = false,
                         message = "Signed in, but assignments could not load. Try Refresh.",
@@ -168,6 +171,7 @@ class WorkerViewModel(
                     )
                 }
             }
+            loadProfileIfNeeded()
         }
     }
 
@@ -214,6 +218,12 @@ class WorkerViewModel(
 
     fun refreshAssignments() {
         val repo = repository ?: return
+        val origin = _uiState.value.screen
+        val destination = if (origin is WorkerScreen.Dashboard) {
+            WorkerScreen.Dashboard
+        } else {
+            WorkerScreen.Assignments
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(message = null) }
             try {
@@ -227,7 +237,7 @@ class WorkerViewModel(
                         } else {
                             null
                         },
-                        screen = WorkerScreen.Assignments,
+                        screen = destination,
                     )
                 }
             } catch (_: Exception) {
@@ -252,6 +262,16 @@ class WorkerViewModel(
     }
 
     fun openHome() {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.Dashboard,
+                message = null,
+            )
+        }
+        loadProfileIfNeeded()
+    }
+
+    fun openAssignments() {
         _uiState.update {
             it.copy(
                 screen = WorkerScreen.Assignments,
@@ -285,6 +305,10 @@ class WorkerViewModel(
                 message = null,
             )
         }
+        loadProfileIfNeeded()
+    }
+
+    private fun loadProfileIfNeeded() {
         val state = _uiState.value
         if (state.profile == null && !state.isLoadingProfile) {
             loadProfileData()
@@ -468,7 +492,7 @@ class WorkerViewModel(
                 _uiState.update {
                     it.copy(
                         message = "Investigation queued with its assignment, location, and note.",
-                        screen = WorkerScreen.Assignments,
+                        screen = WorkerScreen.Dashboard,
                     )
                 }
             } catch (_: Exception) {

@@ -18,8 +18,9 @@ import com.wendev.canalguard.ui.theme.CanalGuardSpacing
 import com.wendev.canalguard.ui.theme.canalGuardColors
 
 /**
- * Flat surface card: 8dp radius, 1dp line border, 16dp inner padding, zero
- * elevation. Becomes a button-role click target when [onClick] is provided.
+ * Flat surface card: 16dp radius (`CanalGuardRadii.sheet`), 1dp line border,
+ * 16dp inner padding, zero elevation. Becomes a button-role click target when
+ * [onClick] is provided.
  */
 @Composable
 fun CanalGuardCard(
@@ -28,7 +29,7 @@ fun CanalGuardCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.canalGuardColors
-    val shape = RoundedCornerShape(CanalGuardRadii.control)
+    val shape = RoundedCornerShape(CanalGuardRadii.sheet)
     val base = modifier
         .clip(shape)
         .background(colors.surface)

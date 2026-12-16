@@ -1,8 +1,10 @@
 package com.wendev.canalguard.ui.previews
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import com.wendev.canalguard.ui.components.CanalGuardCaptionText
 import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardCoverageBar
 import com.wendev.canalguard.ui.components.CanalGuardDisplayText
+import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardFilterChip
 import com.wendev.canalguard.ui.components.CanalGuardFramingHint
 import com.wendev.canalguard.ui.components.CanalGuardLogo
@@ -49,6 +52,8 @@ import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.components.SeverityLevel
 import com.wendev.canalguard.ui.components.SyncPillState
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.linear.ClipboardList
 
 @Preview(name = "Logo", showBackground = true, widthDp = 360, heightDp = 120)
 @Composable
@@ -366,6 +371,28 @@ private fun CanalGuardCardPreview() {
             ) {
                 CanalGuardTitleText(text = "Open assignment")
             }
+        }
+    }
+}
+
+@Preview(name = "Empty state", showBackground = true, widthDp = 360, heightDp = 360)
+@Composable
+private fun CanalGuardEmptyStatePreview() {
+    PreviewSurface {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(CanalGuardSpacing.md),
+            contentAlignment = Alignment.Center,
+        ) {
+            CanalGuardEmptyState(
+                icon = SolarIcons.Linear.ClipboardList,
+                title = "No assignments yet",
+                message = "No assigned work right now. Your supervisor will assign work; refresh when connected.",
+                actionText = "Refresh",
+                onAction = {},
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

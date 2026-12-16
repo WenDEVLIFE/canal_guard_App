@@ -1,6 +1,7 @@
 package com.wendev.canalguard.features.scan
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,19 +11,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.wendev.canalguard.assignments.Assignment
-import com.wendev.canalguard.ui.components.CanalGuardBodyText
-import com.wendev.canalguard.ui.components.CanalGuardCard
+import com.wendev.canalguard.assignments.AssignmentCard
+import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
-import com.wendev.canalguard.ui.components.CanalGuardSecondaryButton
 import com.wendev.canalguard.ui.components.CanalGuardSectionText
 import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
 import com.wendev.canalguard.ui.previews.PreviewSurface
 import com.wendev.canalguard.ui.previews.previewAssignments
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
 import com.wendev.canalguard.ui.theme.canalGuardColors
+import io.github.wolfeleo2.solaricons.SolarIcons
+import io.github.wolfeleo2.solaricons.linear.Scanner
 
 @Composable
 public fun ScanEntryScreen(
@@ -35,27 +38,20 @@ public fun ScanEntryScreen(
     Column(modifier.fillMaxSize()) {
         CanalGuardTopAppBar(title = "Scan canal")
         if (assignments.isEmpty()) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(CanalGuardSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
+                contentAlignment = Alignment.Center,
             ) {
-                CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
-                    CanalGuardSectionText(
-                        text = "No scan in progress",
-                        color = colors.ink,
-                    )
-                    CanalGuardBodyText(
-                        text = "Open an assignment to start a scan.",
-                        color = colors.ink,
-                        modifier = Modifier.padding(top = CanalGuardSpacing.xs),
-                    )
-                }
-                CanalGuardSecondaryButton(
-                    text = "Go to assignments",
-                    onClick = onGoToAssignments,
+                CanalGuardEmptyState(
+                    icon = SolarIcons.Linear.Scanner,
+                    title = "No scan in progress",
+                    message = "Open an assignment to start a scan.",
+                    actionText = "Go to assignments",
+                    onAction = onGoToAssignments,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         } else {
@@ -66,10 +62,18 @@ public fun ScanEntryScreen(
                     .padding(horizontal = CanalGuardSpacing.md, vertical = CanalGuardSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
             ) {
-                CanalGuardMetaText(
-                    text = "Choose an assignment to scan.",
-                    color = colors.inkMuted,
-                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xxs),
+                ) {
+                    CanalGuardSectionText(
+                        text = "Choose an assignment",
+                        color = colors.ink,
+                    )
+                    CanalGuardMetaText(
+                        text = "Tap a job to start scanning.",
+                        color = colors.inkMuted,
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -78,30 +82,11 @@ public fun ScanEntryScreen(
                     verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
                 ) {
                     items(assignments, key = { it.id }) { assignment ->
-                        CanalGuardCard(
-                            modifier = Modifier.fillMaxWidth(),
+                        AssignmentCard(
+                            assignment = assignment,
                             onClick = { onStartScan(assignment) },
-                        ) {
-                            CanalGuardSectionText(
-                                text = assignment.location.name,
-                                color = colors.ink,
-                            )
-                            CanalGuardMetaText(
-                                text = "${assignment.location.siteType} · ${assignment.priority}",
-                                color = colors.inkMuted,
-                                modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
-                            )
-                            CanalGuardBodyText(
-                                text = assignment.work,
-                                color = colors.ink,
-                                modifier = Modifier.padding(top = CanalGuardSpacing.xs),
-                            )
-                            CanalGuardMetaText(
-                                text = "Start scan",
-                                color = colors.waterInk,
-                                modifier = Modifier.padding(top = CanalGuardSpacing.xs),
-                            )
-                        }
+                            actionLabel = "Start scan",
+                        )
                     }
                 }
             }

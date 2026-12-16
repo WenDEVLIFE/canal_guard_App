@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wendev.canalguard.assignments.AssignmentDetailScreen
 import com.wendev.canalguard.assignments.AssignmentListScreen
 import com.wendev.canalguard.features.auth.SignInScreen
+import com.wendev.canalguard.features.dashboard.WorkerDashboardScreen
 import com.wendev.canalguard.features.records.RecordsScreen
 import com.wendev.canalguard.features.scan.ScanContextScreen
 import com.wendev.canalguard.features.scan.ScanEntryScreen
@@ -62,7 +63,8 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     CanalGuardTheme(themeMode = state.themeMode) {
         val currentTab: CanalGuardBottomNavTab? = when (state.screen) {
-            WorkerScreen.Assignments -> CanalGuardBottomNavTab.Home
+            WorkerScreen.Dashboard -> CanalGuardBottomNavTab.Home
+            WorkerScreen.Assignments -> CanalGuardBottomNavTab.Assigned
             WorkerScreen.ScanEntry -> CanalGuardBottomNavTab.Scan
             WorkerScreen.Records -> CanalGuardBottomNavTab.Records
             WorkerScreen.Settings -> CanalGuardBottomNavTab.Settings
@@ -83,6 +85,7 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                         onSelect = { selected ->
                             when (selected) {
                                 CanalGuardBottomNavTab.Home -> viewModel.openHome()
+                                CanalGuardBottomNavTab.Assigned -> viewModel.openAssignments()
                                 CanalGuardBottomNavTab.Scan -> viewModel.openScanTab()
                                 CanalGuardBottomNavTab.Records -> viewModel.openRecords()
                                 CanalGuardBottomNavTab.Settings -> viewModel.openSettings()
@@ -117,6 +120,18 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                     modifier = Modifier.padding(padding),
                     isLoading = state.isSigningIn,
                 )
+                WorkerScreen.Dashboard -> WorkerDashboardScreen(
+                    profile = state.profile,
+                    isProfileLoading = state.isLoadingProfile,
+                    assignments = state.assignments,
+                    message = state.message,
+                    showingCachedAssignments = state.showingCachedAssignments,
+                    onRefresh = viewModel::refreshAssignments,
+                    onScan = viewModel::openScanTab,
+                    onViewAssignments = viewModel::openAssignments,
+                    onOpenAssignment = viewModel::openAssignment,
+                    modifier = Modifier.padding(padding),
+                )
                 WorkerScreen.Assignments -> AssignmentListScreen(
                     assignments = state.assignments,
                     message = state.message,
@@ -128,11 +143,12 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                 WorkerScreen.ScanEntry -> ScanEntryScreen(
                     assignments = state.assignments,
                     onStartScan = viewModel::startScan,
-                    onGoToAssignments = viewModel::openHome,
+                    onGoToAssignments = viewModel::openAssignments,
                     modifier = Modifier.padding(padding),
                 )
                 WorkerScreen.Records -> RecordsScreen(
                     modifier = Modifier.padding(padding),
+                    onScan = viewModel::openScanTab,
                 )
                 WorkerScreen.Settings -> SettingsScreen(
                     profile = state.profile,

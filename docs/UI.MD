@@ -31,7 +31,7 @@ Severity is always icon + word + colour: ▲ severe, ● moderate, ○ minor, ? 
 - Grid 4dp. The only spacing values are **4, 8, 12, 16, 24, 32, 48**.
 - Page horizontal padding 16dp; card inner padding 16dp; list row vertical padding 12dp.
 - Gap between related items 8dp, between groups 24dp, above a sticky action 16dp.
-- Radii: 8dp cards, buttons, tiles, image thumbnails; 12dp bottom sheets; 999 chips and pills.
+- Radii: 12dp controls, buttons, fields, icon tiles, image thumbnails; 16dp cards, sheets, hero cards; 999 chips and pills.
 - Borders 1dp `line`. Elevation is **0** everywhere. No `shadowElevation`, no tonal
   elevation, no `surfaceVariant` tints. A sheet may carry a 2dp top border in `line`.
 - Minimum touch target 48dp, even when the visual is 32dp (chip, icon button, pill):
@@ -42,19 +42,20 @@ Severity is always icon + word + colour: ▲ severe, ● moderate, ○ minor, ? 
 | Component | Dimensions | Detail |
 |---|---|---|
 | Severity chip | height 32dp, radius 999, padding 8dp h | icon 16dp + 6dp gap + word in `meta` 14/400. Never colour alone. Does not wrap |
-| Metric tile | height 96dp, radius 8, padding 16dp | caption `meta` 14 muted on top, value `numericLarge` 32/600 below. No sparkline, no trend arrow |
+| Metric tile | height 96dp, radius 16, padding 16dp | surface fill, 1dp `line` border; caption `meta` 14 muted on top, value `numericLarge` 32/600 below. No sparkline, no trend arrow |
+| Empty state | centred column, 72dp icon badge | 72dp water-12% circle with 32dp `waterInk` Solar icon, `title` 24/600 ink (max 2 lines), `body` 16 muted centred (max 4 lines), optional 56dp secondary action capped at 240dp wide |
 | Coverage bar | height 8dp, radius 999, full width | track `line`, fill `ink`, gap 12dp to the mono percentage in `meta` 14 |
-| Mode segmented control | height 44dp, radius 8, 2 segments | container 1dp `line` on `paper`; active segment fill `water-ink`, label `surface` 16/400; inactive label `ink`. Equal widths |
+| Mode segmented control | height 44dp, radius 12, 2 segments | container 1dp `line` on `paper`; active segment fill `water-ink`, label `surface` 16/400; inactive label `ink`. Equal widths |
 | Sync pill | height 28dp, radius 999, padding 10dp h | dot 6dp + 6dp gap + text `meta` 14. Offline dot `ink-muted`, synced dot `water`, failed dot `severe` |
-| Primary button | height 56dp, full width, radius 8 | fill `ink`, label `surface` 20/600. Wrapped label grows to 64dp |
-| Secondary button | height 56dp, 1dp `line`, radius 8 | label `ink` 16/400 |
+| Primary button | height 56dp, full width, radius 12 | fill `ink`, label `surface` 20/600. Wrapped label grows to 64dp |
+| Secondary button | height 56dp, 1dp `line`, radius 12 | label `ink` 16/400 |
 | Text button (inline) | 48dp target, no border | label `water-ink` 16/400, underlined only for "Forgot password" |
 | Shutter | 72dp circle, bottom centre | 4dp ring `ink`, inner disc `surface` 56dp. Inner 24dp from nav bar inset |
 | Torch toggle | 48dp icon button, top-right | filled `ink` disc when on, outline when off; TalkBack "Torch on/off" |
-| Note row (on Result) | height 56dp, 1dp `line`, radius 8 | label `meta` 14 muted, value `body` 16, chevron 16dp |
-| Record row | height 88dp, padding 12dp v | line 1: canal name `body` 16 + severity chip right-aligned; line 2: `meta` 14 muted timestamp + sync state |
+| Note row (on Result) | height 56dp, 1dp `line`, radius 12 | label `meta` 14 muted, value `body` 16, chevron 16dp |
+| Record row | height 88dp, radius 12, padding 12dp v | surface fill, 1dp `line` border; line 1: canal name `body` 16 + severity chip right-aligned; line 2: `meta` 14 muted timestamp + sync state |
 | App bar | height 56dp, no elevation | title `title` 24/600, 1dp bottom `line`, trailing icon 48dp. Back navigation uses a 48dp Solar Icons Linear `AltArrowLeft` icon in a circular target, TalkBack "Back" (`nav_back`) |
-| Bottom navigation | height 64dp + navigation bar inset, full width, no elevation | surface fill, 1dp top `line`, 4 equal tabs: Home, Scan, Records, Settings. Each tab: 24dp Solar Icons Linear glyph + `meta` label inside a ≥48dp target, `Role.Tab` selectable. Active tab: `waterInk` icon and SemiBold label with a 24dp × 2dp `water` indicator above the icon; inactive: `inkMuted` normal weight |
+| Bottom navigation | height 64dp + navigation bar inset, full width, no elevation | surface fill, 1dp top `line`, 5 equal tabs: Home, Assigned, Scan, Records, Settings. Each tab is centred with a 24dp Solar Icons Linear glyph (Home, ClipboardList, Scanner, DocumentText, Settings) inside a 56dp × 32dp pill indicator, a 4dp gap, then a `meta` label (`nav_home`, `nav_assigned`, `nav_scan`, `nav_records`, `nav_settings`) inside a ≥48dp target, `Role.Tab` selectable. Active tab: water-14% pill behind a `waterInk` icon with `waterInk` SemiBold label; inactive: transparent pill, `inkMuted` icon and Normal label |
 | Filter chip (Records) | height 32dp, radius 999, 1dp `line` | selected: `ink` fill, `surface` label |
 
 ## 4. Screens
@@ -65,30 +66,83 @@ the gesture inset. One scroll container per screen; the sticky action never scro
 ### 4.1 Sign in
 
 ```
-[wordmark, Display 32]           24dp
-Email                            56dp
-Password                         56dp   (48dp eye toggle inside)
-Forgot password                  48dp, left-aligned text button
-[ Sign in ]                      56dp primary
-Language  [ English ][ Tagalog ] 32dp chips, 24dp above the inset
+Full-screen paper Box, centered, scrollable
+  [ CanalGuardLogo ]                     centered, 24dp below
+  [ Sign-in card ]                       surface, 16dp radius, 1dp line, 16dp padding
+    Sign in to continue                  title 24/600, ink
+    Use the worker account provided…     meta, inkMuted
+    (Firebase warning, when shown)       meta, severe
+    Email                                56dp
+    Password                             56dp   (48dp eye toggle inside)
+    (error message, when present)        meta, severe
+    [ Sign in ]                          56dp primary, 12dp radius
 ```
 
-Centred column, max width 400dp, vertical padding 24dp. Fields use outline style with
+Centered content column capped at 420dp, 24dp padding, 24dp vertical spacing between the
+logo and the card; card content is spaced 16dp. Fields use 12dp-radius outline style with
 1dp `line`; error state outline `severe` plus a `meta` 14 message below the field.
 
-### 4.2 Home
+### 4.2 Home — Worker dashboard
+
+The Home tab is the signed-in worker's dashboard. It is a single scrollable body padded
+16dp on `paper`, spaced 16dp, under a 56dp "Dashboard" app bar:
 
 ```
-App bar: worker name (title 24)          sync pill right
-Assigned work                             meta 14, active task count
-[ Damage | Waste ]  segmented            44dp
-[ Scan canal ]  primary                  56dp
-Recent                                  section 20/600
-record row                               88dp × up to 3
+[ Profile hero card ]                     waterInk, radius 16, padding 20/24
+  56dp surface avatar (initials / spinner / User icon)
+  WORKER DASHBOARD                        meta SemiBold, +1sp tracking, surface 85%
+  Worker name                             title 24/600, surface
+  Worker email / workspace fallback       meta, surface 85%
+Status row                                SpaceBetween, centred
+  [ Offline · cached ]  sync pill        only when showing cached assignments
+  Refresh                                 text button, right-aligned
+  status message                          meta, inkMuted (when present)
+[ Assigned work  N ] [ In progress  M ]   two 16dp-radius metric tiles, gap 12
+[ Scan canal ]                            primary button, 56dp, 12dp radius, full width
+Assigned work                    View all  section 20/600 + text button
+  shared AssignmentCard × up to 2         16dp-radius surface card, onClick opens detail
+    40dp water-12% ClipboardList tile     + location name (section) + priority pill
+    siteType · human status               meta, inkMuted
+    work summary                          body 16, ink, max 2 lines
+    MapPoint · directions                 meta, inkMuted, max 2 lines
+    AltArrowRight                         trailing 20dp, inkMuted
+  or centered EmptyState                  "No assignments yet" + Refresh secondary action
 ```
 
-Canal count is numeric-mono. "Scan canal" is always enabled when the model is `ready`;
-while `loading` it is disabled with label "Loading scanner…".
+The profile hero is non-interactive; profile management lives in Settings. The avatar shows
+the worker's initials when the profile is loaded, a 24dp spinner while loading, and a Solar
+Icons Linear `User` glyph otherwise. Name/email fall back to "Loading profile…" /
+"Fetching your profile…" while loading, or "CanalGuard worker" / "Field inspection workspace"
+without a profile. The metric tiles show the active assignment count and the count with
+status `in_progress` (numeric-mono values). "Scan canal" opens the Scan tab; "View all" opens
+the Assigned tab and the empty-state Refresh action reloads assignments in place. Tapping a
+preview card opens Assignment detail. When assignments come from cache, the status row shows
+the `Offline · cached` pill; "Refresh" reloads assignments without leaving the Home tab. A
+load or save message is shown in `inkMuted` under the row. Saving an investigation returns
+to the dashboard with the success message.
+
+### 4.2.1 Assigned work (Assigned tab)
+
+Assigned work is its own bottom-navigation destination (the second tab, clipboard glyph,
+label "Assigned", `nav_assigned`) and keeps the full list/detail flow under a 56dp "Assigned
+work" app bar:
+
+- Top row: "1 active assignment" / "N active assignments" meta on the left, with the
+  `Offline · cached` sync pill below it when `showingCachedAssignments` is true; "Refresh"
+  text button on the right.
+- Message line: `inkMuted` when it starts with "Showing cached", otherwise `severe` when a
+  message is present.
+- Centered `CanalGuardEmptyState` (ClipboardList badge, "No assignments yet", Refresh
+  action) when there are no assignments; otherwise a `LazyColumn` of shared `AssignmentCard`
+  rows (gap 12dp, bottom padding 24dp).
+- Assignment detail keeps the 56dp app bar with back button and a sticky "Start scan" primary
+  action. Its scrollable body contains 16dp-radius cards: an Overview card (40dp `MapPoint`
+  badge, site type, human status + priority, canal name, coordinates), a Directions card
+  (32dp `Route` badge + section heading), and a Requested work card (32dp `ClipboardList`
+  badge + section heading, work body, optional instructions meta).
+- The Scan tab's empty state ("Go to assignments") and the dashboard's "View all" both open
+  this tab. Assignment detail and Scan context hide the bottom navigation and use the
+  48dp back icon button.
 
 ### 4.3 Camera
 
@@ -115,20 +169,23 @@ severity), recommendation in `body` 16, note row, 16dp, Save 56dp.
 
 ### 4.5 Note sheet
 
-Bottom sheet, radius 12dp top, 2dp top border. Title `section` 20/600, six preset chips
+Bottom sheet, radius 16dp top, 2dp top border. Title `section` 20/600, six preset chips
 (wrapped, 32dp, 8dp gaps), free-text field 96dp, character counter `meta` 14 (limit 300),
 "Done" 56dp. Height wraps content, max 70% of screen.
 
 ### 4.6 Records / Record detail
 
-Rows as in §3. Detail: local photo (if `has_photo`) at 4:3, verdict, severity chip, metric
-tiles, recommendation, note in a `surface` card, and a `meta` block with timestamp, canal id,
-`model_version`, `app_version`, `id` in `caption` 12. Sync state is a pill in the app bar.
+The Records tab shows a centered `CanalGuardEmptyState` (DocumentText badge, "No scans yet",
+"Your saved scans will appear here. Start with Scan canal.", and a "Scan canal" secondary
+action that opens the Scan tab) above future saved rows. Rows as in §3. Detail: local photo
+(if `has_photo`) at 4:3, verdict, severity chip, metric tiles, recommendation, note in a
+`surface` card, and a `meta` block with timestamp, canal id, `model_version`, `app_version`,
+`id` in `caption` 12. Sync state is a pill in the app bar.
 
 ### 4.7 Settings
 
-Scrollable body padded 16dp on `paper`, with a full-width 12dp-radius `waterInk` profile
-header card followed by grouped `surface` cards (8dp radius, 1dp `line` border, 16dp inner
+Scrollable body padded 16dp on `paper`, with a full-width 16dp-radius `waterInk` profile
+header card followed by grouped `surface` cards (16dp radius, 1dp `line` border, 16dp inner
 padding, zero elevation). The profile header and menu rows are `Role.Button` with merged
 TalkBack semantics:
 
@@ -137,13 +194,13 @@ TalkBack semantics:
   user glyph when no profile is available), the profile name and email (or
   "Loading profile…" / "Worker account" placeholders), and a 20dp trailing chevron. Tapping
   opens the worker account details loaded from `users/{uid}`.
-- **Menu card** — 56dp icon menu rows with a 32dp rounded-8dp `paper` icon container holding a
-  20dp `waterInk` Solar Icons glyph, ink label, muted supporting line, and 16dp trailing
+- **Menu card** — 56dp icon menu rows with a 32dp rounded-12dp `paper` icon container holding
+  a 20dp `waterInk` Solar Icons glyph, ink label, muted supporting line, and 16dp trailing
   chevron, separated by 1dp `line` dividers:
   - **Profile** — supporting "Worker account"; opens worker account details loaded from
     `users/{uid}` (name, email, role, account active/disabled, worker ID) with loading,
     error + retry, and loaded states. The loaded Profile sub-screen shows a centered
-    12dp-radius `waterInk` hero card (72dp `surface` avatar initials, name, email, and
+    16dp-radius `waterInk` hero card (72dp `surface` avatar initials, name, email, and
     capitalized role + Active/Disabled status) above read-only Name, Email, Role, Account,
     and Worker ID rows.
   - **Change password** — supporting "Update password"; opens a three-field form (current,
@@ -153,7 +210,7 @@ TalkBack semantics:
     safety note, and read-only info rows (56dp each): app version, model version, schema
     version, language, pending sync count. App metadata lives in About; Settings only shows
     the version as supporting text.
-- **Theme card** — header row with a 32dp `paper` icon tile (Solar Icons Palette glyph) and a
+- **Theme card** — header row with a 32dp 12dp-radius `paper` icon tile (Solar Icons Palette glyph) and a
   "Theme" section title plus "Choose Light, System, or Dark." supporting line, followed by
   Light / System / Dark filter chips. Selection is persisted locally
   (`canalguard_preferences` / `theme_mode`) and applied immediately. System follows device
@@ -171,10 +228,10 @@ No worker-facing accuracy numbers; model file names only.
 | Screen | Loading | Empty | Offline | Error |
 |---|---|---|---|---|
 | Sign in | button shows spinner, label hidden, still 56dp | — | banner: "Connect once to sign in" | field-level message, plus "Check your connection" for network codes |
-| Home | "Loading scanner…" disabled button | "No canals assigned. Ask your supervisor." | pill `Offline · N pending`; everything else identical | "Scanner unavailable — contact your supervisor." |
+| Home | "Loading profile…" / "Fetching your profile…" hero placeholders, assignment metrics still shown | centered EmptyState "No assignments yet" / "Your supervisor will assign work. Refresh when connected." with Refresh under Assigned work | pill `Offline · cached` in status row; message "Showing cached assignments. Reconnect to refresh." | status message in `inkMuted`; e.g. "Could not load assignments. Try again." or "Signed in, but assignments could not load. Try Refresh." |
 | Camera | shutter disabled, `line` ring | — | identical to online; no network banner in camera | permission denied: full-screen explanation + "Open settings" |
 | Result | "Assessing…" skeleton over the 3 tiles, 400 ms max | status `NO_*` → neutral sentence, chip hidden | save still allowed | inference failed: "Scan did not complete — retake" |
-| Records | 3 skeleton rows | "No scans yet. Start with Scan canal." | every row shows its own sync state | row-level `failed` with `last_error` in `meta` |
+| Records | 3 skeleton rows | centered EmptyState "No scans yet" / "Your saved scans will appear here. Start with Scan canal." with "Scan canal" action | every row shows its own sync state | row-level `failed` with `last_error` in `meta` |
 | Record detail | spinner in image area | — | `pending` pill | "Photo removed from this device." when the JPEG is gone |
 
 Empty and offline are different states; never render one as the other. No screen ever
@@ -183,7 +240,7 @@ shows "0 results" for an error.
 ## 6. Hard rules
 
 1. Page padding 16dp, spacing from `{4, 8, 12, 16, 24, 32, 48}` only.
-2. Radii 8 / 12 / 999 only.
+2. Radii 12 / 16 / 999 only (12 controls/buttons/fields/icon tiles, 16 cards/sheets/hero, 999 pills/chips).
 3. Elevation 0. A 1dp `line` border replaces every shadow.
 4. Touch targets ≥ 48dp; visual size may be smaller.
 5. Severity = icon + word + colour, in that order, always all three.
