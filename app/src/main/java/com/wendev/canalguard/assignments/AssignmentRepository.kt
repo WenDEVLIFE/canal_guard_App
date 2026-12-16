@@ -2,6 +2,7 @@ package com.wendev.canalguard.assignments
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
@@ -34,20 +35,37 @@ data class AssignmentLoad(
     val fromCache: Boolean,
 )
 
-class WrongRoleException : Exception("This account is not a worker account.")
+open class WorkerAccessException(message: String) : Exception(message)
+class WrongRoleException : WorkerAccessException("This account is not a worker account.")
+class WorkerDisabledException : WorkerAccessException("This worker account is disabled. Contact your supervisor.")
 
 class AssignmentRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
 ) {
+    private fun ensureWorkerAccess(tokenRole: String?, profile: DocumentSnapshot) {
+        if (!profile.exists()) throw WrongRoleException()
+        if (profile.getBoolean("enabled") == false) throw WorkerDisabledException()
+        val profileRole = profile.getString("role")
+        if (
+            tokenRole == "admin" ||
+            profileRole == "admin" ||
+            (tokenRole != "worker" && profileRole != "worker")
+        ) {
+            throw WrongRoleException()
+        }
+    }
+
     suspend fun signIn(email: String, password: String) {
         val user = auth.signInWithEmailAndPassword(email, password).await().user
             ?: error("Sign-in did not return a user.")
-        val role = user.getIdToken(true).await().claims["role"] as? String
-            ?: firestore.collection("users").document(user.uid).get().await().getString("role")
-        if (role != "worker") {
-            auth.signOut()
-            throw WrongRoleException()
+        try {
+            val tokenRole = user.getIdToken(true).await().claims["role"] as? String
+            val profile = firestore.collection("users").document(user.uid).get(Source.DEFAULT).await()
+            ensureWorkerAccess(tokenRole, profile)
+        } catch (error: Exception) {
+            runCatching { auth.signOut() }
+            throw error
         }
     }
 
@@ -55,15 +73,24 @@ class AssignmentRepository(
 
     suspend fun restoreSession() {
         val user = auth.currentUser ?: return
-        val role = try {
-            user.getIdToken(false).await().claims["role"] as? String
-                ?: firestore.collection("users").document(user.uid).get(Source.DEFAULT).await().getString("role")
-        } catch (_: Exception) {
-            null
-        }
-        if (role != null && role != "worker") {
-            auth.signOut()
-            throw WrongRoleException()
+        try {
+            val tokenRole = runCatching {
+                user.getIdToken(false).await().claims["role"] as? String
+            }.getOrNull()
+            val profile = runCatching {
+                firestore.collection("users").document(user.uid).get(Source.DEFAULT).await()
+            }.getOrNull()
+            if (profile != null) {
+                ensureWorkerAccess(tokenRole, profile)
+            } else if (tokenRole != null && tokenRole != "worker") {
+                throw WrongRoleException()
+            }
+        } catch (error: WorkerAccessException) {
+            runCatching { auth.signOut() }
+            throw error
+        } catch (error: Exception) {
+            runCatching { auth.signOut() }
+            throw error
         }
     }
 
