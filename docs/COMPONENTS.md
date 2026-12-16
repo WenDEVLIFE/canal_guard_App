@@ -13,7 +13,7 @@ hex colours.
 
 | File | Composables / types | UI.MD mapping and notes |
 |---|---|---|
-| `Logo.kt` | `CanalGuardWordmark(modifier, color)`, `CanalGuardLogo(modifier, showMark)` | Sign-in wordmark in `display` 32/600 (heading semantics). Logo adds a decorative 32dp ink mark with Canvas water strokes, 8dp gap. |
+| `Logo.kt` | `CanalGuardWordmark(modifier, color)`, `CanalGuardLogo(modifier, showMark)` | Sign-in wordmark in `display` 32/600 (heading semantics). Logo adds a decorative 32dp rounded WaterInk tile showing the `ic_launcher_foreground` resource artwork, 8dp gap. |
 | `Buttons.kt` | `CanalGuardPrimaryButton(text, onClick, modifier, enabled, loading)`, `CanalGuardSecondaryButton(text, onClick, modifier, enabled)`, `CanalGuardTextButton(text, onClick, modifier, enabled, underlined, color)` | §3 primary/secondary/text buttons. Primary is ink fill, surface `section` label, `heightIn(min = 56dp)`, zero elevation; `loading` swaps the label for a 24dp surface spinner. Secondary is transparent with 1dp line border and ink `body` label. Text button is 48dp target, water-ink label, optional underline. |
 | `TextFields.kt` | `CanalGuardTextField(...)`, `CanalGuardPasswordField(...)` | Outline text field: 8dp radius, surface fill, 1dp line border, water focus, severe error; `meta` label/error, `body` input. Password field adds a 48dp visibility toggle with Canvas-drawn 24dp eye and `password_show`/`password_hide` labels. |
 | `SeverityChip.kt` | `enum SeverityLevel`, `CanalGuardSeverityChip(severity, label, modifier)` | §3 severity chip: 32dp tall, pill radius, 16dp glyph (▲ ● ○ ?) + 6dp gap + `meta` word, 12% tint fill with matching 1dp border/text; Inconclusive uses paper/line/ink-muted. Clears child semantics and announces "Severity, `<label>`". |
@@ -41,6 +41,16 @@ Added to `app/src/main/res/values/strings.xml` (existing `app_name` kept):
 | `torch_on` | Torch on |
 | `torch_off` | Torch off |
 | `severity_semantics` | Severity, %1$s |
+
+## Previews
+
+Preview support lives in `ui/previews/`:
+
+- `PreviewSurface.kt` — `PreviewSurface(modifier, content)` wraps preview content in `CanalGuardTheme` on the `paper` surface.
+- `PreviewFixtures.kt` — internal sample `Assignment` fixtures (`previewAssignment`, `previewAssignments`) for screen previews.
+- `ComponentPreviews.kt` — parameterless `@Preview` wrappers covering every component in `ui/components/` and its meaningful variants. Component previews belong here, not in the component source files.
+
+Screen previews are colocated with their screens (`SignInScreenPreview`, `AssignmentListScreenPreview`, `AssignmentDetailScreenPreview`, `ScanContextScreenPreview`, plus message/error variants). All `@Preview` wrappers must be parameterless and never annotate a screen composable that has required parameters directly; use `PreviewSurface`, `remember { mutableStateOf(...) }` for interactive controls, and realistic English fixture data.
 
 ## Icons
 

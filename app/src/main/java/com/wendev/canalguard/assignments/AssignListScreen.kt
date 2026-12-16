@@ -8,14 +8,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
+import com.wendev.canalguard.ui.components.CanalGuardCard
+import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
+import com.wendev.canalguard.ui.components.CanalGuardSyncPill
+import com.wendev.canalguard.ui.components.CanalGuardTextButton
+import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
+import com.wendev.canalguard.ui.components.SyncPillState
+import com.wendev.canalguard.ui.previews.PreviewSurface
+import com.wendev.canalguard.ui.previews.previewAssignment
+import com.wendev.canalguard.ui.previews.previewAssignments
+import com.wendev.canalguard.ui.theme.CanalGuardSpacing
+import com.wendev.canalguard.ui.theme.CanalGuardTextStyles
+import com.wendev.canalguard.ui.theme.canalGuardColors
 
 @Composable
 public fun AssignmentListScreen(
@@ -26,25 +37,87 @@ public fun AssignmentListScreen(
     onOpen: (Assignment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Assigned work", style = MaterialTheme.typography.headlineMedium)
-        Text("Active assignments are cached on this device for offline use.")
-        if (showingCachedAssignments) {
-            Text("Offline: showing the last synced assignment details.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        TextButton(onClick = onRefresh) { Text("Refresh assignments") }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (assignments.isEmpty()) {
-            Text("No assignments yet. Your supervisor will assign work.")
-        } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(assignments, key = { it.id }) { assignment ->
-                    Card(onClick = { onOpen(assignment) }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(assignment.location.name, style = MaterialTheme.typography.titleLarge)
-                            Text("${assignment.location.siteType} · ${assignment.priority}")
-                            Text(assignment.work)
-                            Text(assignment.location.directions, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val colors = MaterialTheme.canalGuardColors
+    Column(modifier.fillMaxSize()) {
+        CanalGuardTopAppBar(title = "Assigned work")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = CanalGuardSpacing.md, vertical = CanalGuardSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
+        ) {
+            Text(
+                text = "Active assignments are cached on this device for offline use.",
+                style = CanalGuardTextStyles.meta,
+                color = colors.inkMuted,
+            )
+            if (showingCachedAssignments) {
+                CanalGuardSyncPill(
+                    state = SyncPillState.Offline,
+                    text = "Offline · cached",
+                )
+                Text(
+                    text = "Offline: showing the last synced assignment details.",
+                    style = CanalGuardTextStyles.meta,
+                    color = colors.inkMuted,
+                )
+            }
+            CanalGuardTextButton(
+                text = "Refresh assignments",
+                onClick = onRefresh,
+            )
+            message?.let {
+                Text(
+                    text = it,
+                    style = CanalGuardTextStyles.meta,
+                    color = colors.severe,
+                )
+            }
+            if (assignments.isEmpty()) {
+                CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "No assignments yet. Your supervisor will assign work.",
+                        style = CanalGuardTextStyles.body,
+                        color = colors.ink,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(bottom = CanalGuardSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
+                ) {
+                    items(assignments, key = { it.id }) { assignment ->
+                        CanalGuardCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onOpen(assignment) },
+                        ) {
+                            Text(
+                                text = assignment.location.name,
+                                style = CanalGuardTextStyles.section,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = "${assignment.location.siteType} · ${assignment.priority}",
+                                style = CanalGuardTextStyles.meta,
+                                color = colors.inkMuted,
+                                modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
+                            )
+                            Text(
+                                text = assignment.work,
+                                style = CanalGuardTextStyles.body,
+                                color = colors.ink,
+                                modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                            )
+                            Text(
+                                text = assignment.location.directions,
+                                style = CanalGuardTextStyles.meta,
+                                color = colors.inkMuted,
+                                modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
+                            )
                         }
                     }
                 }
@@ -53,22 +126,116 @@ public fun AssignmentListScreen(
     }
 }
 
-
 @Composable
 public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, onStartScan: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("Back to assignments") }
-        Text(assignment.location.name, style = MaterialTheme.typography.headlineMedium)
-        Text("${assignment.location.siteType} · ${assignment.status} · ${assignment.priority}")
-        Text("Directions", style = MaterialTheme.typography.titleMedium)
-        Text(assignment.location.directions)
-        assignment.location.canalName?.let { Text("Canal: $it") }
-        assignment.location.latitude?.let { latitude ->
-            assignment.location.longitude?.let { longitude -> Text("Coordinates: $latitude, $longitude") }
+    val colors = MaterialTheme.canalGuardColors
+    Column(modifier.fillMaxSize()) {
+        CanalGuardTopAppBar(
+            title = assignment.location.name,
+            navigationIcon = {
+                CanalGuardTextButton(text = "Back", onClick = onBack)
+            },
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(CanalGuardSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
+        ) {
+            CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "${assignment.location.siteType} · ${assignment.status} · ${assignment.priority}",
+                    style = CanalGuardTextStyles.meta,
+                    color = colors.inkMuted,
+                )
+                assignment.location.canalName?.let {
+                    Text(
+                        text = "Canal: $it",
+                        style = CanalGuardTextStyles.body,
+                        color = colors.ink,
+                        modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                    )
+                }
+                assignment.location.latitude?.let { latitude ->
+                    assignment.location.longitude?.let { longitude ->
+                        Text(
+                            text = "Coordinates: $latitude, $longitude",
+                            style = CanalGuardTextStyles.meta,
+                            color = colors.inkMuted,
+                            modifier = Modifier.padding(top = CanalGuardSpacing.xxs),
+                        )
+                    }
+                }
+            }
+            CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Directions",
+                    style = CanalGuardTextStyles.section,
+                    color = colors.ink,
+                )
+                Text(
+                    text = assignment.location.directions,
+                    style = CanalGuardTextStyles.body,
+                    color = colors.ink,
+                    modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                )
+            }
+            CanalGuardCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Requested work",
+                    style = CanalGuardTextStyles.section,
+                    color = colors.ink,
+                )
+                Text(
+                    text = assignment.work,
+                    style = CanalGuardTextStyles.body,
+                    color = colors.ink,
+                    modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                )
+                if (assignment.instructions.isNotBlank()) {
+                    Text(
+                        text = assignment.instructions,
+                        style = CanalGuardTextStyles.meta,
+                        color = colors.inkMuted,
+                        modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                    )
+                }
+            }
         }
-        Text("Requested work", style = MaterialTheme.typography.titleMedium)
-        Text(assignment.work)
-        if (assignment.instructions.isNotBlank()) Text(assignment.instructions)
-        Button(onClick = onStartScan, modifier = Modifier.fillMaxWidth()) { Text("Start scan") }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(CanalGuardSpacing.md),
+        ) {
+            CanalGuardPrimaryButton(text = "Start scan", onClick = onStartScan)
+        }
+    }
+}
+
+@Preview(name = "Assignment list", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun AssignmentListScreenPreview() {
+    PreviewSurface {
+        AssignmentListScreen(
+            assignments = previewAssignments(),
+            message = null,
+            showingCachedAssignments = true,
+            onRefresh = {},
+            onOpen = {},
+        )
+    }
+}
+
+@Preview(name = "Assignment detail", showBackground = true, widthDp = 360, heightDp = 900)
+@Composable
+private fun AssignmentDetailScreenPreview() {
+    PreviewSurface {
+        AssignmentDetailScreen(
+            assignment = previewAssignment(),
+            onBack = {},
+            onStartScan = {},
+        )
     }
 }
