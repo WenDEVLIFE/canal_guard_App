@@ -101,7 +101,10 @@ granted location for that scan.
   "This account is not a worker account." Any failed check after Auth sign-in calls
   `auth.signOut()`, so no half-session remains.
 - On sign-in the token is force-refreshed with `getIdToken(true)` and the profile is read
-  from Firestore; worker reads and the optional 403 refresh retry remain a follow-up.
+  from Firestore. Worker Firestore reads/writes use `retryOnFirestorePermissionDenied`:
+  a `PERMISSION_DENIED` triggers one forced token refresh (`getIdToken(true)`) and one
+  retry; if refresh fails offline the original error propagates so Room cache / local
+  pending-save paths take over.
 - Session persists in Firebase Auth so an offline device keeps working.
   `restoreSession` is offline-tolerant: when `users/{uid}` is unavailable it allows the
   stored session only if the cached token role is absent or `worker`; otherwise it signs
@@ -122,7 +125,7 @@ Offline is the normal state, not an error state.
 
 | Situation | Behaviour |
 |---|---|
-| No network, signed in | Full scan → assess → save. Sync pill shows `Offline · N pending` |
+| No network, signed in | Assignments load from the Room `cached_assignments` cache (`Offline · cached`); full scan → assess → save. Sync pill shows `Offline · N pending` |
 | First launch without network | Blocked at sign-in with "Connect once to sign in" |
 | Token expired while offline | Scans still save; sync defers until refresh succeeds |
 | Quiet network | `SyncWorker` drains the queue, batch of 10, retry with backoff 30 s → 8 min |

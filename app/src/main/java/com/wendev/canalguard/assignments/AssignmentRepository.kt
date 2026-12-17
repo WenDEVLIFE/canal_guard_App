@@ -5,8 +5,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
+import com.wendev.canalguard.features.records.AssignmentCacheStore
+import com.wendev.canalguard.features.records.CachedAssignmentEntity
+import com.wendev.canalguard.firebase.retryOnFirestorePermissionDenied
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -51,6 +55,7 @@ class WorkerDisabledException : WorkerAccessException("This worker account is di
 class AssignmentRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val assignmentCache: AssignmentCacheStore? = null,
 ) {
     private fun ensureWorkerAccess(tokenRole: String?, profile: DocumentSnapshot) {
         if (!profile.exists()) throw WrongRoleException()
@@ -127,27 +132,43 @@ class AssignmentRepository(
             .whereEqualTo("assignee_uid", uid)
             .whereIn("status", listOf("open", "in_progress"))
 
-        val (snapshot, fromCache) = try {
-            query.get(Source.DEFAULT).await() to false
-        } catch (error: Exception) {
-            query.get(Source.CACHE).await() to true
+        val cache = assignmentCache
+        val snapshot = try {
+            retryOnFirestorePermissionDenied(auth) { query.get(Source.DEFAULT).await() }
+        } catch (_: Exception) {
+            if (cache != null) {
+                val assignments = sortAssignments(cache.load(uid).map { it.toAssignment() })
+                return AssignmentLoad(assignments, fromCache = true)
+            }
+            val cachedSnapshot = query.get(Source.CACHE).await()
+            return AssignmentLoad(mapAssignments(cachedSnapshot), fromCache = true)
         }
 
-        val assignments = snapshot
-            .documents
-            .mapNotNull { document ->
-                val snapshot = document.get("location_snapshot") as? Map<*, *> ?: return@mapNotNull null
+        val assignments = mapAssignments(snapshot)
+        runCatching {
+            cache?.replace(
+                uid,
+                assignments.map { it.toCacheEntity(uid, System.currentTimeMillis()) },
+            )
+        }
+        return AssignmentLoad(assignments, fromCache = false)
+    }
+
+    private fun mapAssignments(snapshot: QuerySnapshot): List<Assignment> =
+        sortAssignments(
+            snapshot.documents.mapNotNull { document ->
+                val locationSnapshot = document.get("location_snapshot") as? Map<*, *> ?: return@mapNotNull null
                 Assignment(
                     id = document.id,
                     locationId = document.getString("location_id") ?: return@mapNotNull null,
                     location = LocationSnapshot(
-                        name = snapshot["name"] as? String ?: "Unnamed location",
-                        siteType = snapshot["site_type"] as? String ?: "waterway",
-                        directions = snapshot["directions"] as? String ?: "Directions unavailable.",
-                        canalId = snapshot["canal_id"] as? String,
-                        canalName = snapshot["canal_name"] as? String,
-                        latitude = (snapshot["latitude"] as? Number)?.toDouble(),
-                        longitude = (snapshot["longitude"] as? Number)?.toDouble(),
+                        name = locationSnapshot["name"] as? String ?: "Unnamed location",
+                        siteType = locationSnapshot["site_type"] as? String ?: "waterway",
+                        directions = locationSnapshot["directions"] as? String ?: "Directions unavailable.",
+                        canalId = locationSnapshot["canal_id"] as? String,
+                        canalName = locationSnapshot["canal_name"] as? String,
+                        latitude = (locationSnapshot["latitude"] as? Number)?.toDouble(),
+                        longitude = (locationSnapshot["longitude"] as? Number)?.toDouble(),
                     ),
                     work = document.getString("work") ?: "Inspection",
                     instructions = document.getString("instructions") ?: "",
@@ -155,19 +176,22 @@ class AssignmentRepository(
                     dueDate = (document.getTimestamp("due_date") ?: document.getTimestamp("dueDate"))?.toDate()?.toString(),
                     status = document.getString("status") ?: "open",
                 )
-            }
-            .sortedWith(
-                compareBy<Assignment> { priorityRank(it.priority) }
-                    .thenBy { it.dueDate ?: "9999-12-31" }
-                    .thenBy { it.id },
-            )
-        return AssignmentLoad(assignments, fromCache)
-    }
+            },
+        )
+
+    private fun sortAssignments(assignments: List<Assignment>): List<Assignment> =
+        assignments.sortedWith(
+            compareBy<Assignment> { priorityRank(it.priority) }
+                .thenBy { it.dueDate ?: "9999-12-31" }
+                .thenBy { it.id },
+        )
 
     suspend fun loadProfile(): WorkerProfile {
         val user = auth.currentUser ?: error("Sign in to load your profile.")
         val profile = try {
-            firestore.collection("users").document(user.uid).get(Source.DEFAULT).await()
+            retryOnFirestorePermissionDenied(auth) {
+                firestore.collection("users").document(user.uid).get(Source.DEFAULT).await()
+            }
         } catch (_: Exception) {
             firestore.collection("users").document(user.uid).get(Source.CACHE).await()
         }
@@ -210,6 +234,17 @@ class AssignmentRepository(
         note: String,
     ) {
         val uid = auth.currentUser?.uid ?: error("Sign in before saving an investigation.")
+        retryOnFirestorePermissionDenied(auth) {
+            saveInvestigationInternal(assignment, inspectionId, note, uid)
+        }
+    }
+
+    private suspend fun saveInvestigationInternal(
+        assignment: Assignment,
+        inspectionId: String,
+        note: String,
+        uid: String,
+    ) {
         val task = firestore.collection("investigations").document(assignment.id)
         task.set(
             mapOf("status" to "in_progress", "worker_started_at" to Timestamp.now()),
@@ -257,3 +292,43 @@ class AssignmentRepository(
         }
     }
 }
+
+fun Assignment.toCacheEntity(workerUid: String, cachedAtMillis: Long): CachedAssignmentEntity =
+    CachedAssignmentEntity(
+        id = id,
+        workerUid = workerUid,
+        locationId = locationId,
+        locationName = location.name,
+        siteType = location.siteType,
+        directions = location.directions,
+        canalId = location.canalId,
+        canalName = location.canalName,
+        latitude = location.latitude,
+        longitude = location.longitude,
+        work = work,
+        instructions = instructions,
+        priority = priority,
+        dueDate = dueDate,
+        status = status,
+        cachedAtMillis = cachedAtMillis,
+    )
+
+fun CachedAssignmentEntity.toAssignment(): Assignment =
+    Assignment(
+        id = id,
+        locationId = locationId,
+        location = LocationSnapshot(
+            name = locationName,
+            siteType = siteType,
+            directions = directions,
+            canalId = canalId,
+            canalName = canalName,
+            latitude = latitude,
+            longitude = longitude,
+        ),
+        work = work,
+        instructions = instructions,
+        priority = priority,
+        dueDate = dueDate,
+        status = status,
+    )

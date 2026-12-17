@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Offline-first record of a captured scan. Saved to Room before any remote
@@ -59,12 +61,82 @@ interface LocalScanRecordDao {
     suspend fun updateSyncState(id: String, state: String, lastError: String?)
 }
 
-@Database(entities = [LocalScanRecordEntity::class], version = 1, exportSchema = false)
+/**
+ * Offline cache of a worker's active assignment, keyed by [id] (investigation
+ * document id) and scoped by [workerUid]. Mirrors [Assignment] and its
+ * [LocationSnapshot] so an offline load can rebuild the same list as Firestore.
+ */
+@Entity(tableName = "cached_assignments")
+data class CachedAssignmentEntity(
+    @PrimaryKey val id: String,
+    val workerUid: String,
+    val locationId: String,
+    val locationName: String,
+    val siteType: String,
+    val directions: String,
+    val canalId: String?,
+    val canalName: String?,
+    val latitude: Double?,
+    val longitude: Double?,
+    val work: String,
+    val instructions: String,
+    val priority: String,
+    val dueDate: String?,
+    val status: String,
+    val cachedAtMillis: Long,
+)
+
+@Dao
+interface CachedAssignmentDao {
+    @Query("SELECT * FROM cached_assignments WHERE workerUid = :workerUid")
+    suspend fun getAll(workerUid: String): List<CachedAssignmentEntity>
+
+    @Query("DELETE FROM cached_assignments WHERE workerUid = :workerUid")
+    suspend fun clear(workerUid: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<CachedAssignmentEntity>)
+}
+
+@Database(
+    entities = [LocalScanRecordEntity::class, CachedAssignmentEntity::class],
+    version = 2,
+    exportSchema = false,
+)
 abstract class CanalGuardDatabase : RoomDatabase() {
     abstract fun localScanRecordDao(): LocalScanRecordDao
+    abstract fun cachedAssignmentDao(): CachedAssignmentDao
 
     companion object {
         private const val DATABASE_NAME = "canalguard.db"
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cached_assignments` (
+                        `id` TEXT NOT NULL,
+                        `workerUid` TEXT NOT NULL,
+                        `locationId` TEXT NOT NULL,
+                        `locationName` TEXT NOT NULL,
+                        `siteType` TEXT NOT NULL,
+                        `directions` TEXT NOT NULL,
+                        `canalId` TEXT,
+                        `canalName` TEXT,
+                        `latitude` REAL,
+                        `longitude` REAL,
+                        `work` TEXT NOT NULL,
+                        `instructions` TEXT NOT NULL,
+                        `priority` TEXT NOT NULL,
+                        `dueDate` TEXT,
+                        `status` TEXT NOT NULL,
+                        `cachedAtMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
 
         @Volatile
         private var instance: CanalGuardDatabase? = null
@@ -75,7 +147,10 @@ abstract class CanalGuardDatabase : RoomDatabase() {
                     context.applicationContext,
                     CanalGuardDatabase::class.java,
                     DATABASE_NAME,
-                ).build().also { instance = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
             }
         }
     }

@@ -23,6 +23,7 @@ import com.wendev.canalguard.assignments.AssignmentDetailScreen
 import com.wendev.canalguard.assignments.AssignmentListScreen
 import com.wendev.canalguard.features.auth.SignInScreen
 import com.wendev.canalguard.features.dashboard.WorkerDashboardScreen
+import com.wendev.canalguard.features.records.AssignmentCacheStore
 import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.features.records.RecordDetailScreen
 import com.wendev.canalguard.features.records.RecordsScreen
@@ -53,9 +54,15 @@ class MainActivity : ComponentActivity() {
         val configured = FirebaseConfig.initialize(this)
         val themePreferences = ThemePreferences(applicationContext)
         val localRecordStore = LocalRecordStore(applicationContext)
+        val assignmentCacheStore = AssignmentCacheStore(applicationContext)
         setContent {
             val factory = remember(configured) {
-                WorkerViewModel.factory(configured, themePreferences, localRecordStore)
+                WorkerViewModel.factory(
+                    configured,
+                    themePreferences,
+                    localRecordStore,
+                    assignmentCacheStore,
+                )
             }
             val viewModel: WorkerViewModel = viewModel(factory = factory)
             WorkerApp(viewModel)

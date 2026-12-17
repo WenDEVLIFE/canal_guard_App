@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import com.wendev.canalguard.firebase.retryOnFirestorePermissionDenied
 import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.components.SeverityLevel
 import kotlinx.coroutines.tasks.await
@@ -67,7 +68,7 @@ class RecordRepository(
         val query = firestore.collection("inspections")
             .whereEqualTo("worker_id", uid)
         val (snapshot, fromCache) = try {
-            query.get(Source.DEFAULT).await() to false
+            retryOnFirestorePermissionDenied(auth) { query.get(Source.DEFAULT).await() } to false
         } catch (_: Exception) {
             query.get(Source.CACHE).await() to true
         }

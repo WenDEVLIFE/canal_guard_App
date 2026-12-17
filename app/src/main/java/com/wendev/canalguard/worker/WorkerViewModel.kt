@@ -12,6 +12,7 @@ import com.wendev.canalguard.assignments.Assignment
 import com.wendev.canalguard.assignments.AssignmentRepository
 import com.wendev.canalguard.assignments.WorkerAccessException
 import com.wendev.canalguard.assignments.WorkerProfile
+import com.wendev.canalguard.features.records.AssignmentCacheStore
 import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.features.records.LocalScanRecordEntity
 import com.wendev.canalguard.features.records.RecordFilter
@@ -87,7 +88,9 @@ data class WorkerUiState(
 class WorkerViewModel(
     private val configured: Boolean,
     private val themePreferences: ThemePreferences,
-    private val repository: AssignmentRepository? = if (configured) AssignmentRepository() else null,
+    private val assignmentCacheStore: AssignmentCacheStore? = null,
+    private val repository: AssignmentRepository? =
+        if (configured) AssignmentRepository(assignmentCache = assignmentCacheStore) else null,
     private val recordRepository: RecordRepository? = if (configured) RecordRepository() else null,
     private val localRecordStore: LocalRecordStore? = null,
 ) : ViewModel() {
@@ -812,12 +815,14 @@ class WorkerViewModel(
             configured: Boolean,
             themePreferences: ThemePreferences,
             localRecordStore: LocalRecordStore? = null,
+            assignmentCacheStore: AssignmentCacheStore? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 WorkerViewModel(
                     configured = configured,
                     themePreferences = themePreferences,
                     localRecordStore = localRecordStore,
+                    assignmentCacheStore = assignmentCacheStore,
                 )
             }
         }

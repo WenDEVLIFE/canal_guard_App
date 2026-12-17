@@ -26,7 +26,7 @@ Android currently ships the hosted-test config from `app/google-services.json` a
   - Both extend `WorkerAccessException`, which `WorkerViewModel` catches to display `error.message`.
 - Sign-in (`AssignmentRepository.signIn`): email/password sign-in, force token refresh `getIdToken(true)`, read `users/{uid}` with `Source.DEFAULT`, run the gate. Any failure after Auth sign-in signs out (`auth.signOut()`) and rethrows so no half-session remains.
 - There is no sign-up, forgot-password reset, or provisioning surface in the app. Signed-in workers can change their password from Settings → Change password: `AssignmentRepository.changePassword` re-authenticates with `EmailAuthProvider.getCredential(email, currentPassword)` and then calls `user.updatePassword(newPassword)`.
-- Profile (`AssignmentRepository.loadProfile`): reads `users/{uid}` with `Source.DEFAULT` and falls back to `Source.CACHE` on exception. Maps `name` (or `displayName`, else `"Worker"`), `email` (or the Auth email, else `""`), `role` (or `"worker"`), `enabled` (default `true`), and the Auth `uid` into `WorkerProfile`.
+- Profile (`AssignmentRepository.loadProfile`): reads `users/{uid}` with `Source.DEFAULT` (wrapped in Firestore 403 refresh-and-retry) and falls back to `Source.CACHE` on exception. Maps `name` (or `displayName`, else `"Worker"`), `email` (or the Auth email, else `""`), `role` (or `"worker"`), `enabled` (default `true`), and the Auth `uid` into `WorkerProfile`.
 
 ## Session behaviour
 
@@ -37,15 +37,17 @@ Android currently ships the hosted-test config from `app/google-services.json` a
 
 ## Firestore contract
 
-- Active assignment query: `investigations` where `assignee_uid == currentUser.uid` and `status in ["open", "in_progress"]`, read with `Source.DEFAULT` and falling back to `Source.CACHE` (setting the cached flag).
+- Active assignment query: `investigations` where `assignee_uid == currentUser.uid` and `status in ["open", "in_progress"]`, read with `Source.DEFAULT` (wrapped in Firestore 403 refresh-and-retry). On success the mapped assignments are written best-effort to Room `cached_assignments` keyed by worker UID. On failure (offline, unrecoverable 403), they are loaded from that Room cache, sorted by the same priority/dueDate/id comparator, with `fromCache = true`; legacy Firestore `Source.CACHE` fallback applies only when no Room cache store is injected.
+- Firestore token retry (`firebase/FirebaseRetry.kt` `retryOnFirestorePermissionDenied`): catches `FirebaseFirestoreException.Code.PERMISSION_DENIED`, force-refreshes `getIdToken(true)`, retries the block exactly once, and rethrows the original error if the refresh fails (offline) or for any other error code. Used by active assignments, `loadProfile`, `saveInvestigation`, and `RecordRepository.loadRecords`.
+- Room schema: `CanalGuardDatabase` version 2 (`canalguard.db`) adds `cached_assignments` beside `scan_records`; migration 1→2 creates the new table without touching scan records.
 - Documents map to `Assignment` using `location_snapshot` (`name`, `site_type`, `directions`, optional `canal_id`, `canal_name`, `latitude`, `longitude`), plus `location_id`, `work`, `instructions`, `priority`, `due_date` (or `dueDate`), and `status`.
 - Worker task transitions: `open` → `in_progress` on save (`worker_started_at`); `in_progress` → `submitted` in the same batch as the inspection (`last_inspection_id`, `worker_submitted_at`), tied to the matching inspection (`getAfter` in rules).
-- Inspection payload written by `AssignmentRepository.saveInvestigation` to `inspections/{inspectionId}`: `worker_id`, `investigation_id`, `location_id`, `captured_at`, `worker_note` (nullable), `sync_state: "pending"`. Existing inspection documents are not overwritten.
+- Inspection payload written by `AssignmentRepository.saveInvestigation` to `inspections/{inspectionId}`: `worker_id`, `investigation_id`, `location_id`, `captured_at`, `worker_note` (nullable), `sync_state: "pending"`. Existing inspection documents are not overwritten. The whole save runs inside the Firestore 403 refresh-and-retry helper; an offline refresh failure leaves the Room pending record intact.
 - Rules and indexes are owned by the web repo: `firestore.rules` and `firestore.indexes.json` (deployed to `canalguard-83330` via `firebase.local.json`).
 
 ## Initialization flow
 
-`MainActivity.onCreate` → `installSplashScreen()` → `FirebaseConfig.initialize(this)` (auto-init from `google-services.json`, otherwise `BuildConfig.FIREBASE_*` fallback from `local.properties`/environment; returns `configured = false` if nothing is available) + `ThemePreferences(applicationContext)` + `LocalRecordStore(applicationContext)` (Room `canalguard.db` / `scan_records`) → `WorkerViewModel.factory(configured, themePreferences, localRecordStore)` → `WorkerApp` collecting `uiState` with `collectAsStateWithLifecycle()` and applying `CanalGuardTheme(themeMode = state.themeMode)` around the Scaffold and alert dialog.
+`MainActivity.onCreate` → `installSplashScreen()` → `FirebaseConfig.initialize(this)` (auto-init from `google-services.json`, otherwise `BuildConfig.FIREBASE_*` fallback from `local.properties`/environment; returns `configured = false` if nothing is available) + `ThemePreferences(applicationContext)` + `LocalRecordStore(applicationContext)` (Room `canalguard.db` / `scan_records`) + `AssignmentCacheStore(applicationContext)` (Room `cached_assignments`) → `WorkerViewModel.factory(configured, themePreferences, localRecordStore, assignmentCacheStore)` (constructs `AssignmentRepository(assignmentCache = assignmentCacheStore)`) → `WorkerApp` collecting `uiState` with `collectAsStateWithLifecycle()` and applying `CanalGuardTheme(themeMode = state.themeMode)` around the Scaffold and alert dialog.
 
 ## Result local save + assessment display
 
@@ -63,7 +65,7 @@ Camera capture (`CameraScreen` → `WorkerViewModel.completeCapture`) now create
 | `screen` | `WorkerScreen`: `Loading`, `SignIn`, `Dashboard`, `Assignments`, `Detail(assignment)`, `Camera(assignment)`, `Result(assignment, inspectionId, photoPath)`, `Scan(assignment)` (compatibility), `ScanEntry`, `Records`, `RecordDetail(record)`, `Settings`, `About`, `Profile`, `ChangePassword` |
 | `assignments` | Active assignments for the signed-in worker |
 | `message` | Inline status/error copy for the current screen |
-| `showingCachedAssignments` | Assignments came from Firestore cache |
+| `showingCachedAssignments` | Assignments came from the Room cache (or legacy Firestore cache) after a failed remote load |
 | `isSigningIn` / `isSigningOut` | Loading flags for sign-in and sign-out controls |
 | `alert` | `WorkerAlert(title, message)` shown in `CanalGuardAlertDialog` |
 | `themeMode` | `CanalGuardThemeMode` (`Light` / `System` / `Dark`), initialized from `ThemePreferences` and applied by `CanalGuardTheme` |
