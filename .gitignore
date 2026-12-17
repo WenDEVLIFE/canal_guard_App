@@ -16,3 +16,4 @@ local.properties
 app/google-services.json
 # Local AI runtime state
 .atl/
+graphify-out/
