@@ -57,7 +57,7 @@ app/src/main/java/com/wendev/canalguard/
   ui/previews/         PreviewFixtures, ComponentPreviews, PreviewSurface
 ```
 
-Planned modules (not yet implemented): `capture/` (CameraX), `inference/` (LiteRT binding, letterbox, NMS; the model lifecycle state machine lives in `inference/ModelLifecycle.kt`), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue).
+Planned modules (not yet implemented): `capture/` (CameraX), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue). The `inference/` package now implements the model lifecycle state machine, LiteRT loader/asset contract, verified tensor shapes (`DetectorTensorContract.kt`), and pure-Kotlin preprocessing/letterbox (`ColorConverter.kt`, `Letterbox.kt`, `ImagePreprocessor.kt`); detection decoding and NMS remain pending.
 
 `assessment/` is a port, not a rewrite of the rules. Status, severity, action and
 recommendation text must match the Python engine verbatim, because the contract in
@@ -160,9 +160,12 @@ dependencies. The real LiteRT binding and asset contract are now implemented:
 reads the asset bytes on `Dispatchers.IO` into a direct native-order `ByteBuffer` and
 creates a single-threaded `org.tensorflow.lite.Interpreter` (`setNumThreads(1)`) wrapped
 in `LiteRTModelInterpreter`, keeping no cache so `ModelLifecycle` still owns the single
-resident interpreter. Preprocessing/letterbox, real inference decoding, NMS, and
-assessment rules remain pending; tensor shapes of the bundled assets still need
-verification.
+resident interpreter. Tensor shapes are verified in `inference/DetectorTensorContract.kt`
+(input `(1, 640, 640, 3)`; outputs `(1, 6, 8400)` Damage / `(1, 5, 8400)` Waste), and
+preprocessing/letterbox is implemented in `inference/ColorConverter.kt`,
+`inference/Letterbox.kt`, and `inference/ImagePreprocessor.kt` (pure-Kotlin transforms
+plus a `Bitmap.getPixels` adapter). Real inference decoding, NMS, and assessment rules
+remain pending.
 
 ## 9. External dependencies
 

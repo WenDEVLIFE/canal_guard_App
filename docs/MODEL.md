@@ -7,17 +7,17 @@
 
 Two independent detectors, two separate weight sets, one model per detector session. The app uses **one model at a time**.
 
-| Detector | Input Shape | Training Classes | Output Format |
-|----------|-------------|------------------|---------------|
-| Damage / Waste | `(1, 6, 8400)` | 2 classes (damaged/undamaged) | TFLite int8 |
-| Metal / Other | `(1, 5, 8400)` | 5 classes (can_metal, paper_bag, tetra_pak, aquatic_veg, other_trash) | TFLite int8 |
+| Detector | Input Shape (all models) | Verified Output Shape | Bundled Assets |
+|----------|--------------------------|-----------------------|----------------|
+| Damage | `(1, 640, 640, 3)` float32 | `(1, 6, 8400)` float32 | `damage_dynamic_int8.tflite` (default), `damage_float32.tflite` |
+| Waste | `(1, 640, 640, 3)` float32 | `(1, 5, 8400)` float32 | `waste_dynamic_int8.tflite` (default), `waste_float32.tflite` |
 
-> **Implementation note:** The table above is legacy export context for the old combined
-> Damage/Waste + Metal/Other detectors. The current app ships two selectable models,
-> `InferenceModel.Damage` and `InferenceModel.Waste`, backed by the user-provided
-> `damage_*` and `waste_*` assets under `app/src/main/assets/`. Their actual tensor
-> shapes must be verified from those files before preprocessing, decoding, or NMS work;
-> the shapes above may not match.
+> **Implementation note:** Shapes above were verified from the four bundled assets under
+> `app/src/main/assets/`. Every model takes NHWC float32 RGB input normalized to
+> `[0, 1]` with no quantization (`quantization=(0.0, 0)`). `damage_*` emits 6 output
+> channels per anchor and `waste_*` emits 5, across 8,400 anchors. The earlier combined
+> Damage/Waste + Metal/Other table was legacy export context and no longer describes the
+> shipped models. The contract is encoded in `inference/DetectorTensorContract.kt`.
 
 ## Model Export Rules
 
@@ -34,23 +34,38 @@ Two independent detectors, two separate weight sets, one model per detector sess
 
 ### Input Normalization
 
-1. BGR → RGB conversion
-2. Scale /255 (uint8 normalization)
-3. Letterbox to exactly 640×640 with grey padding (bg = 114)
+1. BGR → RGB conversion via `ColorConverter`
+   (`bgrToRgb` swaps tightly packed byte triples or ARGB_8888 int red/blue channels
+   while preserving alpha)
+2. Letterbox to exactly 640×640 with grey padding (bg = 114, opaque `0xFF727272`)
+   via `Letterbox` — aspect-preserving centered bilinear resize; transform metadata
+   (`scale`, `padX`, `padY`, resized and source dimensions) is preserved for mapping
+   detector boxes back to photo space
+3. Normalize /255 to `[0, 1]` via `ImagePreprocessor.normalizeToRgbFloat` — emits
+   row-major NHWC RGB floats for the `(1, 640, 640, 3)` input tensor. `preprocess`
+   composes all three steps for `ArgbImage` (pure Kotlin) or an Android `Bitmap`
+   (thin `getPixels` adapter; no scaling in the bitmap path)
 
-```python
-# src/inference/Letterbox.kt reference
-int[] bgr = camera.getBGR()
-rgb = ColorConverter.toRgb(bgr) / 255f   # Normalize [0, 255] → [0, 1]
-resize(rgb, Width(640), Height(640))    # Grey fill for extra padding
+```kotlin
+// app/src/main/java/com/wendev/canalguard/inference/ImagePreprocessor.kt
+val preprocessed = ImagePreprocessor.preprocess(
+    bitmap = capturedBitmap,
+    channelOrder = PixelChannelOrder.Bgr, // BGR→RGB applied before normalization
+)
+// preprocessed.input: NHWC RGB floats in [0, 1], 1,228,800 elements
+// preprocessed.scale / padX / padY / sourceWidth / sourceHeight map boxes back
 ```
 
 ### Output Format
 
-- Model input: `Tensor{shape: (1, 6, 8400)}` (Damage/Waste) or `(1, 5, 8400)` (Metal/Other)
-- Model output: `Tensor{shape: (B, 8400, C, 8400)}` with NMS IoU threshold 0.7
-- Detection coordinates: `(cx, cy, w, h)` in photo space
-- Assessment pipeline: boxes → severity → recommendation
+- Model input (all models): `(1, 640, 640, 3)` float32, NHWC RGB in `[0, 1]`
+  (`1,228,800` elements; `DetectorTensorContract.inputShape` / `INPUT_ELEMENT_COUNT`)
+- Model output: `(1, C, 8400)` float32 where `C = 6` for `damage_*` and `C = 5` for
+  `waste_*` (`DetectorTensorContract.outputChannels` / `outputShape`); 8,400 anchors
+- Detection coordinates: per-anchor box `(fcx, fcy, w, h)` in letterboxed photo space
+  (map back to source photo space with the preprocessing `scale` and `padX`/`padY`)
+- NMS with IoU threshold 0.7 (decoding/NMS implementation pending)
+- Assessment pipeline: boxes → severity → recommendation (Kotlin port pending)
 
 ## File Locations
 
@@ -65,6 +80,10 @@ resize(rgb, Width(640), Height(640))    # Grey fill for extra padding
 | `app/src/main/java/com/wendev/canalguard/inference/ModelAssets.kt` | Asset filename contract (`ModelPrecision.DynamicInt8` default, `Float32` dev) |
 | `app/src/main/java/com/wendev/canalguard/inference/LiteRTModelLoader.kt` | LiteRT loader (`org.tensorflow.lite.Interpreter`, direct `ByteBuffer`, `setNumThreads(1)`) |
 | `app/src/main/java/com/wendev/canalguard/inference/ModelLifecycle.kt` | Single-resident model lifecycle state machine |
+| `app/src/main/java/com/wendev/canalguard/inference/ColorConverter.kt` | BGR↔RGB byte-triple and ARGB int channel swap |
+| `app/src/main/java/com/wendev/canalguard/inference/Letterbox.kt` | Pure-Kotlin letterbox (`ArgbImage`, `LetterboxResult`, `Letterbox`) |
+| `app/src/main/java/com/wendev/canalguard/inference/ImagePreprocessor.kt` | `/255` NHWC RGB normalization, `Bitmap` adapter, transform metadata |
+| `app/src/main/java/com/wendev/canalguard/inference/DetectorTensorContract.kt` | Verified input/output tensor shapes for Damage/Waste |
 
 ## Testing Verification
 
