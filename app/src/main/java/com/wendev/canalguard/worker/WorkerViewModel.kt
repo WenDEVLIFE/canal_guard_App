@@ -130,6 +130,7 @@ class WorkerViewModel(
                     },
                 )
             }
+            runCatching { localRecordStore?.requestSync() }
             loadProfileIfNeeded()
         } catch (error: WorkerAccessException) {
             _uiState.update {
@@ -145,6 +146,7 @@ class WorkerViewModel(
                     message = "Could not load assignments. Try again.",
                 )
             }
+            runCatching { localRecordStore?.requestSync() }
             loadProfileIfNeeded()
         }
     }
@@ -207,6 +209,7 @@ class WorkerViewModel(
                     )
                 }
             }
+            runCatching { localRecordStore?.requestSync() }
             loadProfileIfNeeded()
         }
     }
@@ -757,13 +760,16 @@ class WorkerViewModel(
             if (repo != null) {
                 try {
                     repo.saveInvestigation(assignment, inspectionId, note)
+                    runCatching { store.updateSyncState(inspectionId, "synced", null) }
                 } catch (error: Exception) {
                     syncError = error.message?.takeIf { it.isNotBlank() } ?: "Could not reach the server."
                     runCatching { store.updateSyncState(inspectionId, "pending", syncError) }
+                    runCatching { store.requestSync() }
                 }
             } else {
                 syncError = "Not signed in to a backend."
                 runCatching { store.updateSyncState(inspectionId, "pending", syncError) }
+                runCatching { store.requestSync() }
             }
 
             _uiState.update {

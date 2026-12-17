@@ -12,6 +12,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.wendev.canalguard.features.sync.RecordSyncWorker
 
 /**
  * Offline-first record of a captured scan. Saved to Room before any remote
@@ -56,6 +57,12 @@ interface LocalScanRecordDao {
 
     @Query("SELECT * FROM scan_records WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): LocalScanRecordEntity?
+
+    @Query("SELECT * FROM scan_records WHERE syncState = 'pending' ORDER BY createdAtMillis ASC LIMIT :limit")
+    suspend fun getPending(limit: Int): List<LocalScanRecordEntity>
+
+    @Query("SELECT COUNT(*) FROM scan_records WHERE syncState = 'pending'")
+    suspend fun countPending(): Int
 
     @Query("UPDATE scan_records SET syncState = :state, lastError = :lastError WHERE id = :id")
     suspend fun updateSyncState(id: String, state: String, lastError: String?)
@@ -158,8 +165,9 @@ abstract class CanalGuardDatabase : RoomDatabase() {
 
 /** Thin wrapper around [CanalGuardDatabase] for saving and reading local scan records. */
 class LocalRecordStore(context: Context) {
+    private val appContext: Context = context.applicationContext
     private val dao: LocalScanRecordDao =
-        CanalGuardDatabase.getInstance(context.applicationContext).localScanRecordDao()
+        CanalGuardDatabase.getInstance(appContext).localScanRecordDao()
 
     suspend fun save(record: LocalScanRecordEntity) {
         dao.upsert(record)
@@ -169,7 +177,16 @@ class LocalRecordStore(context: Context) {
 
     suspend fun record(id: String): LocalScanRecordEntity? = dao.getById(id)
 
+    suspend fun pendingRecords(limit: Int): List<LocalScanRecordEntity> = dao.getPending(limit)
+
+    suspend fun pendingCount(): Int = dao.countPending()
+
     suspend fun updateSyncState(id: String, state: String, lastError: String?) {
         dao.updateSyncState(id, state, lastError)
+    }
+
+    /** Schedules the background queue that drains pending local records when network is available. */
+    fun requestSync() {
+        RecordSyncWorker.enqueue(appContext)
     }
 }

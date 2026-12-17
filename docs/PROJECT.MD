@@ -125,12 +125,13 @@ Offline is the normal state, not an error state.
 
 | Situation | Behaviour |
 |---|---|
-| No network, signed in | Assignments load from the Room `cached_assignments` cache (`Offline · cached`); full scan → assess → save. Sync pill shows `Offline · N pending` |
+| No network, signed in | Assignments load from the Room `cached_assignments` cache (`Offline · cached`); full scan → assess → save to Room `scan_records` as `pending` first, with a best-effort direct Firestore write. `RecordSyncWorker` is enqueued with a `NetworkType.CONNECTED` constraint so it waits for connectivity. Sync pill shows `Offline · N pending` |
 | First launch without network | Blocked at sign-in with "Connect once to sign in" |
-| Token expired while offline | Scans still save; sync defers until refresh succeeds |
-| Quiet network | `SyncWorker` drains the queue, batch of 10, retry with backoff 30 s → 8 min |
-| One record rejected (unknown canal) | Marked `failed`, queue continues, record stays visible |
-| Duplicate upload | Server `set` on the record id is a no-op; treat as success |
+| Token expired while offline | Scans still save locally as `pending`; sync defers until network/token refresh succeeds. `retryOnFirestorePermissionDenied` force-refreshes the ID token and retries once; if still denied, `RecordSyncWorker` marks that row `failed` with `last_error` |
+| Quiet network | `RecordSyncWorker` (unique work `canalguard_record_sync`, batches of 10 pending Room rows) drains the queue when connected and retries transient failures with exponential backoff starting at 30 s (WorkManager default cap) |
+| One record rejected (reassigned/cancelled/moved assignment, or permission denied) | Marked `failed` with `last_error` in Room, the queue continues, and the record stays in Room |
+| Duplicate upload | `syncLocalRecord` checks the inspection id first; an existing Firestore inspection is treated as success without overwriting it (inspections are immutable) |
+| Successful sync | Creates `inspections/{id}` in Firestore with `sync_state = "synced"` (the document only exists once uploaded) and moves the task `open` → `in_progress` → `submitted` with the matching inspection in one batch; the local Room row becomes `synced`. Only metadata, assessment, and feedback sync — never photo bytes or the local path (`has_photo` boolean only) |
 
 Photo deletion is a local policy and never deletes the record (`docs/INSPECTION_RECORD.md` §7).
 

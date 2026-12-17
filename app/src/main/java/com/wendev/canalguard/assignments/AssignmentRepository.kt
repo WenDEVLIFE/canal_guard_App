@@ -5,12 +5,15 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
 import com.wendev.canalguard.features.records.AssignmentCacheStore
 import com.wendev.canalguard.features.records.CachedAssignmentEntity
+import com.wendev.canalguard.features.records.LocalScanRecordEntity
 import com.wendev.canalguard.firebase.retryOnFirestorePermissionDenied
+import java.util.Date
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -51,6 +54,9 @@ data class WorkerProfile(
 open class WorkerAccessException(message: String) : Exception(message)
 class WrongRoleException : WorkerAccessException("This account is not a worker account.")
 class WorkerDisabledException : WorkerAccessException("This worker account is disabled. Contact your supervisor.")
+
+/** Rejection that retrying cannot fix (assignment gone/reassigned/cancelled/moved). */
+class RecordSyncPermanentException(message: String) : Exception(message)
 
 class AssignmentRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
@@ -264,7 +270,8 @@ class AssignmentRepository(
                 "location_id" to assignment.locationId,
                 "captured_at" to submittedAt,
                 "worker_note" to note.trim().ifBlank { null },
-                "sync_state" to "pending",
+                // The inspection doc only exists in Firestore once uploaded.
+                "sync_state" to "synced",
             )
             assignment.location.canalId
                 ?.takeIf { it.isNotBlank() }
@@ -290,6 +297,101 @@ class AssignmentRepository(
                 "worker_submitted_at" to submittedAt,
             )).await()
         }
+    }
+
+    /**
+     * Uploads a locally queued scan record. Idempotent: if the inspection already exists
+     * in Firestore it returns without overwriting it. Does not touch Room; the worker owns
+     * local sync-state updates.
+     */
+    suspend fun syncLocalRecord(record: LocalScanRecordEntity) {
+        val uid = auth.currentUser?.uid ?: error("Sign in before syncing records.")
+        try {
+            retryOnFirestorePermissionDenied(auth) {
+                syncLocalRecordInternal(record, uid)
+            }
+        } catch (error: FirebaseFirestoreException) {
+            if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                throw RecordSyncPermanentException("This assignment is no longer available.")
+            }
+            throw error
+        }
+    }
+
+    private suspend fun syncLocalRecordInternal(
+        record: LocalScanRecordEntity,
+        uid: String,
+    ) {
+        val inspectionRef = firestore.collection("inspections").document(record.id)
+        val existing = inspectionRef.get(Source.DEFAULT).await()
+        if (existing.exists()) return
+
+        val taskRef = firestore.collection("investigations").document(record.assignmentId)
+        val task = taskRef.get(Source.DEFAULT).await()
+        if (!task.exists()) {
+            throw RecordSyncPermanentException("This assignment is no longer available.")
+        }
+        val assignee = task.getString("assignee_uid")
+        if (assignee != null && assignee != uid) {
+            throw RecordSyncPermanentException("This assignment is no longer available.")
+        }
+        val status = task.getString("status")
+        if (status != "open" && status != "in_progress") {
+            throw RecordSyncPermanentException("This assignment is no longer available.")
+        }
+        if (task.getString("location_id") != record.locationId) {
+            throw RecordSyncPermanentException("This assignment location has changed.")
+        }
+        if (status == "open") {
+            taskRef.update(
+                mapOf(
+                    "status" to "in_progress",
+                    "worker_started_at" to Timestamp.now(),
+                ),
+            ).await()
+        }
+
+        val submittedAt = Timestamp.now()
+        val fields = mutableMapOf<String, Any?>(
+            "worker_id" to uid,
+            "investigation_id" to record.assignmentId,
+            "location_id" to record.locationId,
+            "captured_at" to Timestamp(Date(record.createdAtMillis)),
+            "worker_note" to record.note.trim().ifBlank { null },
+            // The inspection doc only exists in Firestore once uploaded.
+            "sync_state" to "synced",
+            "has_photo" to (record.photoPath != null),
+        )
+        record.canalId?.takeIf { it.isNotBlank() }?.let { fields["canal_id"] = it }
+        record.canalName?.takeIf { it.isNotBlank() }?.let { fields["canal_name"] = it }
+        record.locationName?.takeIf { it.isNotBlank() }?.let { fields["location_name"] = it }
+
+        val assessment = mutableMapOf<String, Any?>()
+        record.severity?.takeIf { it.isNotBlank() }?.let { assessment["severity"] = it.lowercase() }
+        record.status?.takeIf { it.isNotBlank() }?.let { assessment["status"] = it }
+        record.recommendation?.takeIf { it.isNotBlank() }?.let { assessment["recommendation"] = it }
+        record.detections?.let { assessment["detections"] = it }
+        record.coverage?.let { assessment["coverage_ratio"] = it }
+        if (assessment.isNotEmpty()) fields["assessment"] = assessment
+
+        record.mode?.takeIf { it.isNotBlank() }?.let { fields["mode"] = it.lowercase() }
+        record.schemaVersion?.takeIf { it.isNotBlank() }?.let { fields["schema_version"] = it }
+        record.modelVersion?.takeIf { it.isNotBlank() }?.let { fields["model_version"] = it }
+        record.appVersion?.takeIf { it.isNotBlank() }?.let { fields["app_version"] = it }
+        record.feedbackScore?.let { fields["feedback_score"] = it }
+        record.feedbackComment?.takeIf { it.isNotBlank() }?.let { fields["feedback_comment"] = it }
+
+        firestore.runBatch { batch ->
+            batch.set(inspectionRef, fields)
+            batch.update(
+                taskRef,
+                mapOf(
+                    "status" to "submitted",
+                    "last_inspection_id" to record.id,
+                    "worker_submitted_at" to submittedAt,
+                ),
+            )
+        }.await()
     }
 }
 
