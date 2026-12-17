@@ -86,7 +86,7 @@ public fun ScanContextScreen(
             message?.let {
                 CanalGuardMetaText(
                     text = it,
-                    color = colors.severe,
+                    color = if (it.startsWith("Could not")) colors.severe else colors.inkMuted,
                 )
             }
         }

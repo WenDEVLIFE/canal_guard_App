@@ -39,6 +39,7 @@ Feature-level composables live in their feature packages and compose the shared 
 | File | Composables | Notes |
 |---|---|---|
 | `assignments/AssignmentCard.kt` | `AssignmentCard(assignment, onClick, modifier, actionLabel)` | Shared assignment card for the dashboard, Assigned work list, and Scan assignment picker. Uses `CanalGuardCard` (16dp radius) with a 40dp 12dp-radius water-12% `ClipboardList` badge, location name + private `PriorityTag` pill (urgent `severe`, high `moderate`, normal `waterInk`, low `minor`; 12% tint, 1dp 40%-alpha border), site type + humanized status meta, trailing decorative `AltArrowRight`, work summary (2 lines), `MapPoint` + directions (2 lines), and an optional inline `actionLabel` (SemiBold `waterInk`). Has a parameterless `Assignment card` preview. |
+| `features/scan/CameraScreen.kt` | `CameraScreen(onCancel, onPhotoCaptured, modifier)`, internal `CameraPreviewContent` | §4.3 camera screen: CameraX 1.7 `PreviewView` preview + `ImageCapture` stills (CameraSelector back camera), CAMERA permission request on first open with full-screen denied explanation + "Open settings" and `ON_RESUME` recheck, camera loading and unavailable/retry states, torch toggle when flash is supported, Cancel via `CanalGuardBackButton` ("Cancel"), paper-90% scrims behind top controls, `CanalGuardCameraModeBanner`, `CanalGuardFramingHint`/inline hints, and `CanalGuardShutter`. Captures temporary JPEGs under `cacheDir` and reports success before continuing. Has parameterless `Camera` and `Camera – permission denied` previews. |
 
 ## Default strings
 
@@ -60,6 +61,18 @@ Added to `app/src/main/res/values/strings.xml` (existing `app_name` kept):
 | `nav_records` | Records |
 | `nav_settings` | Settings |
 | `nav_back` | Back |
+| `camera_cancel` | Cancel |
+| `camera_framing_hint` | Fill the frame with the canal surface |
+| `camera_capture_failed` | Capture failed — try again |
+| `camera_photo_captured` | Photo captured |
+| `camera_loading` | Starting camera… |
+| `camera_unavailable_title` | Camera unavailable |
+| `camera_unavailable_message` | Could not start the camera. Try again. |
+| `camera_permission_title` | Camera access needed |
+| `camera_permission_message` | CanalGuard needs the camera to scan. You can enable it in Settings. |
+| `camera_open_settings` | Open settings |
+| `camera_retry` | Try again |
+| `camera_preview_description` | Camera preview |
 
 ## Previews
 
@@ -69,7 +82,7 @@ Preview support lives in `ui/previews/`:
 - `PreviewFixtures.kt` — internal sample `Assignment` and `WorkerProfile` fixtures (`previewAssignment`, `previewAssignments`, `previewWorkerProfile`) for screen previews.
 - `ComponentPreviews.kt` — parameterless `@Preview` wrappers covering every component in `ui/components/` and its meaningful variants (including `Empty state` for `CanalGuardEmptyState`, `Bottom navigation` with Home selected, and `Alert dialog` for `CanalGuardAlertDialog`), plus the `Typography` preview showing all eight text roles (`display`, `title`, `section`, `body`, `meta`, `caption`, `numericLarge`, `numericMeta`). Shared component previews belong here.
 
-Screen previews are colocated with their screens (`SignInScreenPreview`, `WorkerDashboardScreenPreview`, `WorkerDashboardScreenOfflineEmptyPreview`, `AssignmentListScreenPreview`, `AssignmentDetailScreenPreview`, `ScanContextScreenPreview`, `ScanEntryScreenEmptyPreview`, `ScanEntryScreenPopulatedPreview`, `RecordsScreenPreview`, `SettingsScreenPreview`, `SettingsScreenLoadingPreview`, `SettingsScreenSigningOutPreview`, plus message/error variants); the feature component preview `AssignmentCardPreview` is colocated in `assignments/AssignmentCard.kt`. All `@Preview` wrappers must be parameterless and never annotate a screen composable that has required parameters directly; use `PreviewSurface`, `remember { mutableStateOf(...) }` for interactive controls, and realistic English fixture data.
+Screen previews are colocated with their screens (`SignInScreenPreview`, `WorkerDashboardScreenPreview`, `WorkerDashboardScreenOfflineEmptyPreview`, `AssignmentListScreenPreview`, `AssignmentDetailScreenPreview`, `ScanContextScreenPreview`, `ScanEntryScreenEmptyPreview`, `ScanEntryScreenPopulatedPreview`, `CameraScreenPreview`, `CameraPermissionPreview`, `RecordsScreenPreview`, `SettingsScreenPreview`, `SettingsScreenLoadingPreview`, `SettingsScreenSigningOutPreview`, plus message/error variants); the feature component preview `AssignmentCardPreview` is colocated in `assignments/AssignmentCard.kt`. All `@Preview` wrappers must be parameterless and never annotate a screen composable that has required parameters directly; use `PreviewSurface`, `remember { mutableStateOf(...) }` for interactive controls, and realistic English fixture data.
 
 ## Iconography
 
@@ -78,7 +91,8 @@ and `solar-icons-bold` modules, version catalog alias `solarIcons`). The brand l
 mark in `Logo.kt` remains the resource-based launcher artwork. The shutter ring/disc
 in `CameraControls.kt` is a custom control shape drawn with Canvas, not an icon.
 Additional Solar Icons Linear glyphs used by modernized screens: `ClipboardList`,
-`MapPoint`, `Route`, `Scanner`, `DocumentText`, `AltArrowRight`.
+`MapPoint`, `Route`, `Scanner`, `DocumentText`, `AltArrowRight`, plus `Camera` and
+`InfoCircle` in `CameraScreen` permission/unavailable states.
 
 Solar Icon Set by 480 Design, licensed under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/).

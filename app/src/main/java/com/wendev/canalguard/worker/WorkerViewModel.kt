@@ -31,6 +31,7 @@ sealed interface WorkerScreen {
     data object Profile : WorkerScreen
     data object ChangePassword : WorkerScreen
     data class Detail(val assignment: Assignment) : WorkerScreen
+    data class Camera(val assignment: Assignment) : WorkerScreen
     data class Scan(val assignment: Assignment) : WorkerScreen
 }
 
@@ -41,6 +42,7 @@ data class WorkerUiState(
     val screen: WorkerScreen = WorkerScreen.SignIn,
     val assignments: List<Assignment> = emptyList(),
     val message: String? = null,
+    val lastCapturedPhotoPath: String? = null,
     val showingCachedAssignments: Boolean = false,
     val isSigningIn: Boolean = false,
     val isSigningOut: Boolean = false,
@@ -474,8 +476,18 @@ class WorkerViewModel(
     fun startScan(assignment: Assignment) {
         _uiState.update {
             it.copy(
-                screen = WorkerScreen.Scan(assignment),
+                screen = WorkerScreen.Camera(assignment),
                 message = null,
+            )
+        }
+    }
+
+    fun completeCapture(assignment: Assignment, photoPath: String) {
+        _uiState.update {
+            it.copy(
+                lastCapturedPhotoPath = photoPath,
+                screen = WorkerScreen.Scan(assignment),
+                message = "Photo captured. Add a note and save the investigation.",
             )
         }
     }

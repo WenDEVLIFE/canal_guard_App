@@ -24,6 +24,7 @@ import com.wendev.canalguard.assignments.AssignmentListScreen
 import com.wendev.canalguard.features.auth.SignInScreen
 import com.wendev.canalguard.features.dashboard.WorkerDashboardScreen
 import com.wendev.canalguard.features.records.RecordsScreen
+import com.wendev.canalguard.features.scan.CameraScreen
 import com.wendev.canalguard.features.scan.ScanContextScreen
 import com.wendev.canalguard.features.scan.ScanEntryScreen
 import com.wendev.canalguard.features.settings.AboutScreen
@@ -74,6 +75,7 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
             WorkerScreen.Profile,
             WorkerScreen.ChangePassword,
             is WorkerScreen.Detail,
+            is WorkerScreen.Camera,
             is WorkerScreen.Scan -> null
         }
 
@@ -185,6 +187,13 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                     assignment = current.assignment,
                     onBack = viewModel::backToAssignments,
                     onStartScan = { viewModel.startScan(current.assignment) },
+                    modifier = Modifier.padding(padding),
+                )
+                is WorkerScreen.Camera -> CameraScreen(
+                    onCancel = { viewModel.backToDetail(current.assignment) },
+                    onPhotoCaptured = { path ->
+                        viewModel.completeCapture(current.assignment, path)
+                    },
                     modifier = Modifier.padding(padding),
                 )
                 is WorkerScreen.Scan -> ScanContextScreen(

@@ -1,13 +1,15 @@
 # CanalGuard App — Task Tracker
 
 **Last Updated**: 2026-12-17  
-**Status**: Implementation In Progress — theme (light/dark/system with persistence), component library, shared Firebase context, worker-only auth gate, ViewModel state management, worker dashboard Home tab, separate Assigned work tab, assignment list/detail/scan-context flows, the Home/Assigned/Scan/Records/Settings bottom navigation shell, modernized worker UI (12dp control / 16dp card-and-sheet radii, pill-indicator bottom navigation, shared `EmptyState`, shared `AssignmentCard`, polished sign-in card and empty states), and the modern Settings menu (profile header card, icon menu rows for Profile, Change password, and About the app, Theme chips, severe Sign out row) are implemented; camera, records persistence, Room sync, and AI inference remain.
+**Status**: Implementation In Progress — theme (light/dark/system with persistence), component library, shared Firebase context, worker-only auth gate, ViewModel state management, worker dashboard Home tab, separate Assigned work tab, assignment list/detail/scan-context flows, the Home/Assigned/Scan/Records/Settings bottom navigation shell, modernized worker UI (12dp control / 16dp card-and-sheet radii, pill-indicator bottom navigation, shared `EmptyState`, shared `AssignmentCard`, polished sign-in card and empty states), the modern Settings menu (profile header card, icon menu rows for Profile, Change password, and About the app, Theme chips, severe Sign out row), and the Camera preview & capture screen (CameraX 1.7 `CameraScreen` with CAMERA permission flow, torch toggle, framing overlay, and `ImageCapture` still capture wired between Start scan and `ScanContextScreen`) are implemented; records persistence, Room sync, and AI inference remain.
 
 ## Overview
 
 This task tracker organizes implementation work across three domains: **UI (Jetpack Compose)**, **Backend (Firebase/Room)**, and **AI Integration (TFLite inference)**. Each domain has independent progress tracking with shared dependencies.
 
 **Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes. On the emulator (Pixel Tablet, dark theme, persisted offline worker session), a fresh install and cold launch restored the cached worker profile and assignments onto the modernized Home dashboard: "Dashboard" app bar, 16dp-radius waterInk profile hero (initials "CW", name/email, SemiBold tracked "WORKER DASHBOARD" label), `Offline · cached` pill + Refresh + cached message, 16dp-radius Assigned work / In progress metric tiles, "Scan canal" primary button, Assigned work section with View all and centered 72dp-badge EmptyState ("No assignments yet" + Refresh), and a 5-tab bottom bar Home / Assigned / Scan / Records / Settings with a water-14% pill indicator behind the active icon. Tapping Assigned renders "0 active assignments" + Offline · cached + Refresh + the centered EmptyState; Scan renders "Scan canal" with the centered "No scan in progress" EmptyState; Records renders the centered "No scans yet" EmptyState and its "Scan canal" action opens the Scan tab; Scan's "Go to assignments" opens the Assigned tab; Settings renders the profile header card (16dp), grouped icon menu rows, Theme chips, and severe Sign out row; no FATAL exceptions in logcat. Earlier session checks also verified the sign-in screen with cleared data, Profile/Change password/About sub-screens, and Light/System/Dark persistence. Real worker sign-in/password change/sign-out still needs verified credentials. See `docs/FIREBASE.md` for the shared Firebase contract.
+
+**CameraScreen build verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes with CameraX 1.7.0 (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`). `CameraScreen` adds no raw `Text(` calls and no hardcoded hex colours; parameterless `Camera` and `Camera – permission denied` previews cover the camera chrome and permission-denied content. Real camera runtime verification (permission prompt, `PreviewView` preview, torch, still capture, and the unavailable fallback) is still pending because no emulator/device was attached and reaching the camera requires a signed-in worker session with a cached assignment.
 
 ---
 
@@ -39,12 +41,12 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 3. Camera Preview & Capture Screen
-- [ ] Implement `CameraScreen` with ImageCapture stills
-- [ ] Permission dialog for CAMERA permission request
-- [ ] Framing overlay (optional, for worker guidance)
-- [ ] Photo capture button with success state feedback
+- [x] Implement `CameraScreen` with ImageCapture stills
+- [x] Permission dialog for CAMERA permission request
+- [x] Framing overlay (optional, for worker guidance)
+- [x] Photo capture button with success state feedback
 
-*Note: camera control primitives (`CanalGuardShutter`, `CanalGuardTorchToggle`, `CanalGuardFramingHint`, `CanalGuardCameraModeBanner`) exist in the component library, but the screen and CameraX integration are not implemented yet.*
+*Note: `features/scan/CameraScreen.kt` implements CameraX 1.7 preview (`PreviewView` `FILL_CENTER` + `ImageCapture` with `CAPTURE_MODE_MINIMIZE_LATENCY`) and reuses the `CanalGuardCameraModeBanner`, `CanalGuardBackButton`, `CanalGuardTorchToggle`, `CanalGuardFramingHint`, and `CanalGuardShutter` components. `WorkerViewModel.startScan` now opens `WorkerScreen.Camera`; capture saves a temporary JPEG under `cacheDir` and `completeCapture` stores `lastCapturedPhotoPath` and navigates to `WorkerScreen.Scan` (`ScanContextScreen`) with non-error feedback. First camera entry requests CAMERA; denial shows a full-screen explanation with "Open settings" and an `ON_RESUME` recheck; binding failures show a "Camera unavailable" fallback with "Try again"; framing hints/inline hints replace the pill text for 2 s without toast. Real on-device camera verification depends on an assignment/session, and the model pipeline remains pending.*
 
 **Dependencies**: docs/PROJECT.MD §8 Model lifecycle  
 **Blocked By**: None  
@@ -197,9 +199,9 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ## 🔗 Shared Cross-Module Tasks
 
 ### 1. Manifest & Permissions
-- [ ] Declare CAMERA permission in `AndroidManifest.xml` (currently only INTERNET is declared)
-- [ ] Request permission on first camera access
-- [ ] Handle grant/deny states gracefully
+- [x] Declare CAMERA permission in `AndroidManifest.xml` (CAMERA + INTERNET, with `android.hardware.camera.any` declared non-required)
+- [x] Request permission on first camera access (no launch-time permission requests; asked when `CameraScreen` first opens)
+- [x] Handle grant/deny states gracefully (full-screen "Camera access needed" explanation + "Open settings", with `ON_RESUME` permission recheck)
 - [ ] Exclude TFLite files from Git (`.gitignore` currently has no TFLite/model asset rule)
 
 **Dependencies**: All UI and AI tasks  
@@ -233,7 +235,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 
 ## Next Steps (Priority Order)
 
-1. **Implement CameraScreen** — CameraX preview + still capture using the existing camera component primitives
+1. **Verify camera runtime on device** — exercise the permission prompt/denial, preview, torch, still capture, and unavailable fallback on a signed-in session with a cached assignment
 2. **Export TFLite int8** — run the `Skill-TFLite-Export` skill first; bundle model assets and exclude them from Git
 3. **Port assessment rules** — Kotlin must match the Python engine verbatim
 4. **Implement inference pipeline** — lifecycle → letterbox → detection → NMS
@@ -262,4 +264,4 @@ graph TD
 
 ---
 
-*Updated on 2026-12-17 to reflect the worker dashboard Home tab, separate Assigned work tab, modernized worker UI (shape tokens, bottom-nav pill indicator, EmptyState, shared AssignmentCard, Dashboard/Assigned/Detail/Scan/Records/Sign-in polish), shared Firebase context, worker-only auth/session gate, ViewModel state management, and remaining camera/records/Room/inference work.*
+*Updated on 2026-12-17 to reflect the worker dashboard Home tab, separate Assigned work tab, modernized worker UI (shape tokens, bottom-nav pill indicator, EmptyState, shared AssignmentCard, Dashboard/Assigned/Detail/Scan/Records/Sign-in polish), shared Firebase context, worker-only auth/session gate, ViewModel state management, the CameraX 1.7 Camera preview & capture screen wired between Start scan and Scan context (build/preview verified; on-device runtime verification pending), and remaining records/Room/inference work.*

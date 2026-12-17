@@ -14,4 +14,16 @@
     <string name="nav_records">Records</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_back">Back</string>
+    <string name="camera_cancel">Cancel</string>
+    <string name="camera_framing_hint">Fill the frame with the canal surface</string>
+    <string name="camera_capture_failed">Capture failed — try again</string>
+    <string name="camera_photo_captured">Photo captured</string>
+    <string name="camera_loading">Starting camera…</string>
+    <string name="camera_unavailable_title">Camera unavailable</string>
+    <string name="camera_unavailable_message">Could not start the camera. Try again.</string>
+    <string name="camera_permission_title">Camera access needed</string>
+    <string name="camera_permission_message">CanalGuard needs the camera to scan. You can enable it in Settings.</string>
+    <string name="camera_open_settings">Open settings</string>
+    <string name="camera_retry">Try again</string>
+    <string name="camera_preview_description">Camera preview</string>
 </resources>

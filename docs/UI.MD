@@ -158,6 +158,16 @@ work" app bar:
 Inline hints (*"Too dark"*, *"Hold steady"*) replace the framing hint for 2 s. They are text,
 not toast, and never overdrawn on the shutter.
 
+Implementation note: `features/scan/CameraScreen.kt` composes CameraX 1.7 `PreviewView`
+(`FILL_CENTER`) under the chrome. It reuses `CanalGuardCameraModeBanner`, a 48dp
+`CanalGuardBackButton` labeled "Cancel" (top-left with a paper-90% circular scrim for
+contrast over the preview), `CanalGuardTorchToggle` (shown only when the camera has a flash
+unit), the paper-90% `CanalGuardFramingHint` pill, and the 72dp `CanalGuardShutter`. The first
+Camera open requests CAMERA; denied access shows a full-screen explanation with the copy above
+and "Open settings", rechecking on `ON_RESUME`. Binding failures show a full-screen
+"Camera unavailable" fallback ("Could not start the camera. Try again." / "Try again"), and
+captured JPEGs are written temporarily to `cacheDir` before the scan context screen opens.
+
 ### 4.4 Result
 
 Image area 45% of viewport height, `ContentScale.Crop`, boxes drawn as 2dp strokes in the
