@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.wendev.canalguard.assignments.WorkerProfile
+import com.wendev.canalguard.repository.WorkerProfile
 import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardTitleText

@@ -1,10 +1,10 @@
 package com.wendev.canalguard.ui.previews
 
-import com.wendev.canalguard.assignments.Assignment
-import com.wendev.canalguard.assignments.LocationSnapshot
-import com.wendev.canalguard.assignments.WorkerProfile
-import com.wendev.canalguard.features.records.RecordSyncState
-import com.wendev.canalguard.features.records.ScanRecord
+import com.wendev.canalguard.repository.Assignment
+import com.wendev.canalguard.repository.LocationSnapshot
+import com.wendev.canalguard.repository.WorkerProfile
+import com.wendev.canalguard.repository.RecordSyncState
+import com.wendev.canalguard.repository.ScanRecord
 import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.components.SeverityLevel
 import java.time.LocalDate

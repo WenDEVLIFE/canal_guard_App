@@ -35,7 +35,7 @@ not estimate hydraulic capacity, and does not issue repair specifications.
 | Models | TFLite from `WenDEVLIFE/canalguard-ai`, `*_dynamic_int8.tflite` preferred |
 | Camera | CameraX (`ImageCapture` stills, `Preview` for framing) |
 | Auth | Firebase Auth, email + password — shared project `canalguard-83330`; worker-only mobile gate over `users/{uid}` profile + custom claim, admins rejected |
-| State | `WorkerViewModel` + `StateFlow` (`WorkerUiState`), collected with `collectAsStateWithLifecycle` |
+| State | Per-screen ViewModels with `StateFlow` state (one class per screen), coordinated by an Activity-scoped `AppViewModel` shell; collected with `collectAsStateWithLifecycle` |
 | Remote data | Cloud Firestore, offline persistence enabled |
 | Local records | Room, plus the app's private files dir for JPEGs |
 | i18n | `res/values/strings.xml`, `res/values-fil/strings.xml`, `res/xml/locale_config.xml` |
@@ -46,16 +46,18 @@ Never ship `*_full_integer_quant.tflite` — see `docs/MODELS.md` §2.
 
 ```
 app/src/main/java/com/wendev/canalguard/
-  MainActivity.kt      splash → FirebaseConfig.initialize → WorkerViewModel → WorkerApp
+  MainActivity.kt      splash → AppContainer → AppViewModel → WorkerApp (route-scoped screen ViewModels)
+  di/                  AppContainer.kt — builds repositories, stores, theme prefs, and alert messenger once
   firebase/            FirebaseConfig.kt — google-services auto-init + BuildConfig fallback
-  worker/              WorkerViewModel.kt — WorkerUiState, WorkerScreen, WorkerAlert, actions
-  assignments/         AssignmentRepository.kt, AssignListScreen.kt — task query, worker gate, inspection write
-  features/auth/       AuthScreen.kt — sign-in UI
-  features/scan/       ScanContextScreen.kt — scan context + note + save
+  repository/          AssignmentRepository.kt, RecordRepository.kt, SettingsRepository.kt — sole data/storage/auth access
+  worker/              AppViewModel.kt, AppNavigator.kt, AppUiMessenger.kt, WorkerScreen.kt, ViewModelFactory.kt — shell route state, navigation, alerts
+  features/*/          screen composables + one ViewModel per screen under auth, dashboard, assignments, scan, result, records, settings
   ui/theme/            Theme, Color, Type, Tokens — the only colour source
   ui/components/       Logo, Text, TextFields, Buttons, AppBar, AlertDialog, Card, Rows, etc.
   ui/previews/         PreviewFixtures, ComponentPreviews, PreviewSurface
 ```
+
+**Repository/DI refactor (2026-12-18)**: `di/AppContainer` is the composition root: it initializes Firebase, builds `ThemePreferences`, `AssignmentCacheStore`, `LocalRecordStore`, `LocalPhotoStore`, and constructs the repositories once. `AssignmentRepository` owns assignments, profile, auth/session, password change, and inspection writes; `RecordRepository` owns all local scan-record and photo access (`loadRecords`, `overlayLocalPhoto`, `deleteLocalPhoto`, `discardPendingCapture`, `pendingRecords`, `updateSyncState`, `requestSync`, local-first `saveResult`); `SettingsRepository` wraps `ThemePreferences`. ViewModels, composables, `MainActivity`, and `RecordSyncWorker` never call Room DAOs/stores, `ThemePreferences`, or Firestore directly (only `RecordSyncWorker` keeps the `FirebaseAuth.currentUser` check). Each screen route (other than the inline `Loading` spinner) has its own ViewModel class created in a route-scoped `ViewModelStoreOwner` in `MainActivity` and receives an `AppNavigator` implemented by `AppViewModel`. Route scoping clears screen state on navigation/re-entry (e.g. Records reloads and resets its filter). Behavior adjustments: generic session-restore failures now land on `SignIn("Could not restore your session. Sign in again.")` after the repository signs out instead of falling back to Dashboard; sign-in assignment-load failures use Dashboard's own "Could not load assignments. Try again." message; the "Photo deleted from this device…" message is no longer emitted because `RecordDetailScreen` never displayed it.
 
 Planned modules (not yet implemented): `capture/` (CameraX), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue). The `inference/` package now implements the model lifecycle state machine, LiteRT loader/asset contract, verified tensor shapes (`DetectorTensorContract.kt`), and pure-Kotlin preprocessing/letterbox (`ColorConverter.kt`, `Letterbox.kt`, `ImagePreprocessor.kt`); detection decoding and NMS remain pending.
 
@@ -110,9 +112,11 @@ granted location for that scan.
   stored session only if the cached token role is absent or `worker`; otherwise it signs
   out. Sign-out does a bounded network round-trip, then always clears local Auth and
   clears Firestore persistence; the UI reports whether the server was reached.
-- UI state and loading flags live in `WorkerViewModel` as `WorkerUiState` on a
-  `StateFlow`, collected with `collectAsStateWithLifecycle`; alerts use
-  `CanalGuardAlertDialog`.
+- UI state and loading flags live in one ViewModel per screen on a `StateFlow`,
+  collected with `collectAsStateWithLifecycle`. The Activity-scoped `AppViewModel`
+  owns the current `WorkerScreen` route, theme mode, session restore, and alerts
+  (`AppUiMessenger` → `CanalGuardAlertDialog`); each screen ViewModel calls an
+  `AppNavigator` (implemented by `AppViewModel`) so navigation stays with its actions.
 - Firestore rules (owned by the web repo `firestore.rules`) are the enforcement point:
   workers read only their own `investigations` and `inspections`, cannot read
   `locations`/`canals`/`alerts`/`admin_audit`, and may transition tasks

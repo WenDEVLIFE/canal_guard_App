@@ -14,8 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import com.wendev.canalguard.assignments.Assignment
-import com.wendev.canalguard.assignments.AssignmentCard
+import com.wendev.canalguard.repository.Assignment
+import com.wendev.canalguard.features.assignments.AssignmentCard
 import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardSectionText

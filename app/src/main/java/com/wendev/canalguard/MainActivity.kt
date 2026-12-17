@@ -12,79 +12,99 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.wendev.canalguard.assignments.AssignmentDetailScreen
-import com.wendev.canalguard.assignments.AssignmentListScreen
+import com.wendev.canalguard.di.AppContainer
+import com.wendev.canalguard.features.assignments.AssignmentDetailScreen
+import com.wendev.canalguard.features.assignments.AssignmentDetailViewModel
+import com.wendev.canalguard.features.assignments.AssignmentListScreen
+import com.wendev.canalguard.features.assignments.AssignmentsViewModel
 import com.wendev.canalguard.features.auth.SignInScreen
+import com.wendev.canalguard.features.auth.SignInViewModel
+import com.wendev.canalguard.features.dashboard.DashboardViewModel
 import com.wendev.canalguard.features.dashboard.WorkerDashboardScreen
-import com.wendev.canalguard.features.records.AssignmentCacheStore
-import com.wendev.canalguard.features.records.LocalPhotoStore
-import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.features.records.RecordDetailScreen
+import com.wendev.canalguard.features.records.RecordDetailViewModel
 import com.wendev.canalguard.features.records.RecordsScreen
+import com.wendev.canalguard.features.records.RecordsViewModel
 import com.wendev.canalguard.features.result.ResultScreen
+import com.wendev.canalguard.features.result.ResultViewModel
 import com.wendev.canalguard.features.scan.CameraScreen
+import com.wendev.canalguard.features.scan.CameraViewModel
 import com.wendev.canalguard.features.scan.ScanContextScreen
+import com.wendev.canalguard.features.scan.ScanContextViewModel
 import com.wendev.canalguard.features.scan.ScanEntryScreen
+import com.wendev.canalguard.features.scan.ScanEntryViewModel
 import com.wendev.canalguard.features.settings.AboutScreen
+import com.wendev.canalguard.features.settings.AboutViewModel
 import com.wendev.canalguard.features.settings.ChangePasswordScreen
+import com.wendev.canalguard.features.settings.ChangePasswordViewModel
 import com.wendev.canalguard.features.settings.ProfileScreen
+import com.wendev.canalguard.features.settings.ProfileViewModel
 import com.wendev.canalguard.features.settings.SettingsScreen
-import com.wendev.canalguard.firebase.FirebaseConfig
+import com.wendev.canalguard.features.settings.SettingsViewModel
 import com.wendev.canalguard.ui.components.CanalGuardAlertDialog
 import com.wendev.canalguard.ui.components.CanalGuardBottomNav
 import com.wendev.canalguard.ui.components.CanalGuardBottomNavTab
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.theme.CanalGuardSpacing
 import com.wendev.canalguard.ui.theme.CanalGuardTheme
-import com.wendev.canalguard.ui.theme.ThemePreferences
 import com.wendev.canalguard.ui.theme.canalGuardColors
+import com.wendev.canalguard.worker.AppViewModel
 import com.wendev.canalguard.worker.WorkerScreen
-import com.wendev.canalguard.worker.WorkerViewModel
+import com.wendev.canalguard.worker.screenViewModelFactory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        val configured = FirebaseConfig.initialize(this)
-        val themePreferences = ThemePreferences(applicationContext)
-        val localRecordStore = LocalRecordStore(applicationContext)
-        val assignmentCacheStore = AssignmentCacheStore(applicationContext)
-        val localPhotoStore = LocalPhotoStore(applicationContext)
+        val container = AppContainer(this)
         setContent {
-            val factory = remember(configured) {
-                WorkerViewModel.factory(
-                    configured,
-                    themePreferences,
-                    localRecordStore,
-                    assignmentCacheStore,
-                    localPhotoStore,
-                )
-            }
-            val viewModel: WorkerViewModel = viewModel(factory = factory)
-            WorkerApp(viewModel)
+            val appViewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
+            WorkerApp(appViewModel, container)
         }
     }
 }
 
 @Composable
-private fun WorkerApp(viewModel: WorkerViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    CanalGuardTheme(themeMode = state.themeMode) {
-        val currentTab: CanalGuardBottomNavTab? = when (state.screen) {
-            WorkerScreen.Dashboard -> CanalGuardBottomNavTab.Home
+private fun RouteViewModelScope(route: WorkerScreen, content: @Composable () -> Unit) {
+    val owner = remember(route) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(owner) {
+        onDispose { owner.viewModelStore.clear() }
+    }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+        content()
+    }
+}
+
+@Composable
+private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
+    val screen by appViewModel.screen.collectAsStateWithLifecycle()
+    val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
+    val alert by appViewModel.alert.collectAsStateWithLifecycle()
+    CanalGuardTheme(themeMode = themeMode) {
+        val currentTab: CanalGuardBottomNavTab? = when (screen) {
+            is WorkerScreen.Dashboard -> CanalGuardBottomNavTab.Home
             WorkerScreen.Assignments -> CanalGuardBottomNavTab.Assigned
             WorkerScreen.ScanEntry -> CanalGuardBottomNavTab.Scan
             WorkerScreen.Records -> CanalGuardBottomNavTab.Records
             WorkerScreen.Settings -> CanalGuardBottomNavTab.Settings
             WorkerScreen.Loading,
-            WorkerScreen.SignIn,
+            is WorkerScreen.SignIn,
             WorkerScreen.About,
             WorkerScreen.Profile,
             WorkerScreen.ChangePassword,
@@ -102,18 +122,18 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                         selected = tab,
                         onSelect = { selected ->
                             when (selected) {
-                                CanalGuardBottomNavTab.Home -> viewModel.openHome()
-                                CanalGuardBottomNavTab.Assigned -> viewModel.openAssignments()
-                                CanalGuardBottomNavTab.Scan -> viewModel.openScanTab()
-                                CanalGuardBottomNavTab.Records -> viewModel.openRecords()
-                                CanalGuardBottomNavTab.Settings -> viewModel.openSettings()
+                                CanalGuardBottomNavTab.Home -> appViewModel.openHome()
+                                CanalGuardBottomNavTab.Assigned -> appViewModel.openAssignments()
+                                CanalGuardBottomNavTab.Scan -> appViewModel.openScanTab()
+                                CanalGuardBottomNavTab.Records -> appViewModel.openRecords()
+                                CanalGuardBottomNavTab.Settings -> appViewModel.openSettings()
                             }
                         },
                     )
                 }
             },
         ) { padding ->
-            when (val current = state.screen) {
+            when (val current = screen) {
                 WorkerScreen.Loading -> Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -131,141 +151,299 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                         )
                     }
                 }
-                WorkerScreen.SignIn -> SignInScreen(
-                    configured = state.configured,
-                    message = state.message,
-                    onSignIn = viewModel::signIn,
-                    modifier = Modifier.padding(padding),
-                    isLoading = state.isSigningIn,
-                )
-                WorkerScreen.Dashboard -> WorkerDashboardScreen(
-                    profile = state.profile,
-                    isProfileLoading = state.isLoadingProfile,
-                    assignments = state.assignments,
-                    message = state.message,
-                    showingCachedAssignments = state.showingCachedAssignments,
-                    onRefresh = viewModel::refreshAssignments,
-                    onScan = viewModel::openScanTab,
-                    onViewAssignments = viewModel::openAssignments,
-                    onOpenAssignment = viewModel::openAssignment,
-                    modifier = Modifier.padding(padding),
-                )
-                WorkerScreen.Assignments -> AssignmentListScreen(
-                    assignments = state.assignments,
-                    message = state.message,
-                    showingCachedAssignments = state.showingCachedAssignments,
-                    onRefresh = viewModel::refreshAssignments,
-                    onOpen = viewModel::openAssignment,
-                    modifier = Modifier.padding(padding),
-                )
-                WorkerScreen.ScanEntry -> ScanEntryScreen(
-                    assignments = state.assignments,
-                    onStartScan = viewModel::startScan,
-                    onGoToAssignments = viewModel::openAssignments,
-                    modifier = Modifier.padding(padding),
-                )
-                WorkerScreen.Records -> RecordsScreen(
-                    records = state.records,
-                    filter = state.recordFilter,
-                    isLoading = state.isLoadingRecords,
-                    error = state.recordsError,
-                    showingCachedRecords = state.showingCachedRecords,
-                    pendingRecordCount = state.pendingRecordCount,
-                    onQueryChange = viewModel::setRecordFilterQuery,
-                    onFromDateChange = viewModel::setRecordFilterFromDate,
-                    onToDateChange = viewModel::setRecordFilterToDate,
-                    onClearFilters = viewModel::clearRecordFilters,
-                    onRefresh = viewModel::refreshRecords,
-                    onRetry = viewModel::retryRecords,
-                    onOpenRecord = viewModel::openRecord,
-                    onScan = viewModel::openScanTab,
-                    modifier = Modifier.padding(padding),
-                )
-                is WorkerScreen.RecordDetail -> RecordDetailScreen(
-                    record = current.record,
-                    onBack = viewModel::backToRecords,
-                    modifier = Modifier.padding(padding),
-                    onDeletePhoto = { viewModel.deleteRecordPhoto(current.record.id) },
-                    photoDeleted = current.photoDeleted,
-                )
-                WorkerScreen.Settings -> SettingsScreen(
-                    profile = state.profile,
-                    isLoadingProfile = state.isLoadingProfile,
-                    themeMode = state.themeMode,
-                    isSigningOut = state.isSigningOut,
-                    onThemeChange = viewModel::setThemeMode,
-                    onOpenProfile = viewModel::openProfile,
-                    onOpenChangePassword = viewModel::openChangePassword,
-                    onOpenAbout = viewModel::openAbout,
-                    onSignOut = viewModel::signOut,
-                    modifier = Modifier.padding(padding),
-                )
-                WorkerScreen.About -> AboutScreen(
-                    onBack = viewModel::backToSettings,
-                    modifier = Modifier.padding(padding),
-                )
-                WorkerScreen.Profile -> ProfileScreen(
-                    profile = state.profile,
-                    isLoading = state.isLoadingProfile,
-                    error = state.profileError,
-                    onRetry = viewModel::retryProfile,
-                    onBack = viewModel::backToSettings,
-                    modifier = Modifier.padding(padding),
-                )
-                WorkerScreen.ChangePassword -> ChangePasswordScreen(
-                    isLoading = state.isChangingPassword,
-                    error = state.changePasswordError,
-                    onChangePassword = viewModel::changePassword,
-                    onBack = viewModel::backToSettings,
-                    modifier = Modifier.padding(padding),
-                )
-                is WorkerScreen.Detail -> AssignmentDetailScreen(
-                    assignment = current.assignment,
-                    onBack = viewModel::backToAssignments,
-                    onStartScan = { viewModel.startScan(current.assignment) },
-                    modifier = Modifier.padding(padding),
-                )
-                is WorkerScreen.Camera -> CameraScreen(
-                    onCancel = { viewModel.backToDetail(current.assignment) },
-                    onPhotoCaptured = { path ->
-                        viewModel.completeCapture(current.assignment, path)
-                    },
-                    modifier = Modifier.padding(padding),
-                )
-                is WorkerScreen.Result -> ResultScreen(
-                    assignment = current.assignment,
-                    photoPath = current.photoPath,
-                    assessment = state.assessment,
-                    isAssessing = state.isAssessingResult,
-                    assessmentError = state.assessmentError,
-                    note = state.resultNote,
-                    feedbackScore = state.feedbackScore,
-                    feedbackComment = state.feedbackComment,
-                    isSaving = state.isSavingResult,
-                    onNoteChange = viewModel::updateResultNote,
-                    onFeedbackScoreChange = viewModel::updateFeedbackScore,
-                    onFeedbackCommentChange = viewModel::updateFeedbackComment,
-                    onSave = viewModel::saveResult,
-                    onRetake = { viewModel.retakeScan(current.assignment) },
-                    modifier = Modifier.padding(padding),
-                )
-                is WorkerScreen.Scan -> ScanContextScreen(
-                    assignment = current.assignment,
-                    message = state.message,
-                    onBack = { viewModel.backToDetail(current.assignment) },
-                    onSave = { inspectionId, note ->
-                        viewModel.saveInvestigation(current.assignment, inspectionId, note)
-                    },
-                    modifier = Modifier.padding(padding),
-                )
+                is WorkerScreen.SignIn -> RouteViewModelScope(current) {
+                    val vm: SignInViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            SignInViewModel(
+                                configured = appViewModel.configured,
+                                assignmentRepository = container.assignmentRepository,
+                                recordRepository = container.recordRepository,
+                                navigator = appViewModel,
+                                messenger = container.messenger,
+                                initialMessage = current.message,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    SignInScreen(
+                        configured = state.configured,
+                        message = state.message,
+                        onSignIn = vm::signIn,
+                        modifier = Modifier.padding(padding),
+                        isLoading = state.isSigningIn,
+                    )
+                }
+                is WorkerScreen.Dashboard -> RouteViewModelScope(current) {
+                    val vm: DashboardViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            DashboardViewModel(
+                                assignmentRepository = container.assignmentRepository,
+                                navigator = appViewModel,
+                                initialMessage = current.message,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    WorkerDashboardScreen(
+                        profile = state.profile,
+                        isProfileLoading = state.isLoadingProfile,
+                        assignments = state.assignments,
+                        message = state.message,
+                        showingCachedAssignments = state.showingCachedAssignments,
+                        onRefresh = vm::refreshAssignments,
+                        onScan = vm::openScan,
+                        onViewAssignments = vm::openAssignments,
+                        onOpenAssignment = vm::openAssignment,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                WorkerScreen.Assignments -> RouteViewModelScope(current) {
+                    val vm: AssignmentsViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            AssignmentsViewModel(
+                                assignmentRepository = container.assignmentRepository,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    AssignmentListScreen(
+                        assignments = state.assignments,
+                        message = state.message,
+                        showingCachedAssignments = state.showingCachedAssignments,
+                        onRefresh = vm::refreshAssignments,
+                        onOpen = vm::openAssignment,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                WorkerScreen.ScanEntry -> RouteViewModelScope(current) {
+                    val vm: ScanEntryViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            ScanEntryViewModel(
+                                assignmentRepository = container.assignmentRepository,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    ScanEntryScreen(
+                        assignments = state.assignments,
+                        onStartScan = vm::startScan,
+                        onGoToAssignments = vm::goToAssignments,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                WorkerScreen.Records -> RouteViewModelScope(current) {
+                    val vm: RecordsViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            RecordsViewModel(
+                                recordRepository = container.recordRepository,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    RecordsScreen(
+                        records = state.records,
+                        filter = state.filter,
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        showingCachedRecords = state.showingCachedRecords,
+                        pendingRecordCount = state.pendingRecordCount,
+                        onQueryChange = vm::setRecordFilterQuery,
+                        onFromDateChange = vm::setRecordFilterFromDate,
+                        onToDateChange = vm::setRecordFilterToDate,
+                        onClearFilters = vm::clearRecordFilters,
+                        onRefresh = vm::refreshRecords,
+                        onRetry = vm::retryRecords,
+                        onOpenRecord = vm::openRecord,
+                        onScan = vm::onScan,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                is WorkerScreen.RecordDetail -> RouteViewModelScope(current) {
+                    val vm: RecordDetailViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            RecordDetailViewModel(
+                                record = current.record,
+                                recordRepository = container.recordRepository,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    RecordDetailScreen(
+                        record = state.record,
+                        onBack = vm::back,
+                        modifier = Modifier.padding(padding),
+                        onDeletePhoto = vm::deletePhoto,
+                        photoDeleted = state.photoDeleted,
+                    )
+                }
+                WorkerScreen.Settings -> RouteViewModelScope(current) {
+                    val vm: SettingsViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            SettingsViewModel(
+                                assignmentRepository = container.assignmentRepository,
+                                settingsRepository = container.settingsRepository,
+                                navigator = appViewModel,
+                                messenger = container.messenger,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    val settingsThemeMode by vm.themeMode.collectAsStateWithLifecycle()
+                    SettingsScreen(
+                        profile = state.profile,
+                        isLoadingProfile = state.isLoadingProfile,
+                        themeMode = settingsThemeMode,
+                        isSigningOut = state.isSigningOut,
+                        onThemeChange = vm::setThemeMode,
+                        onOpenProfile = vm::openProfile,
+                        onOpenChangePassword = vm::openChangePassword,
+                        onOpenAbout = vm::openAbout,
+                        onSignOut = vm::signOut,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                WorkerScreen.About -> RouteViewModelScope(current) {
+                    val vm: AboutViewModel = viewModel(
+                        factory = screenViewModelFactory { AboutViewModel(navigator = appViewModel) },
+                    )
+                    AboutScreen(
+                        onBack = vm::back,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                WorkerScreen.Profile -> RouteViewModelScope(current) {
+                    val vm: ProfileViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            ProfileViewModel(
+                                assignmentRepository = container.assignmentRepository,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    ProfileScreen(
+                        profile = state.profile,
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        onRetry = vm::retry,
+                        onBack = vm::back,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                WorkerScreen.ChangePassword -> RouteViewModelScope(current) {
+                    val vm: ChangePasswordViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            ChangePasswordViewModel(
+                                assignmentRepository = container.assignmentRepository,
+                                navigator = appViewModel,
+                                messenger = container.messenger,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    ChangePasswordScreen(
+                        isLoading = state.isLoading,
+                        error = state.error,
+                        onChangePassword = vm::changePassword,
+                        onBack = vm::back,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                is WorkerScreen.Detail -> RouteViewModelScope(current) {
+                    val vm: AssignmentDetailViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            AssignmentDetailViewModel(
+                                assignment = current.assignment,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    AssignmentDetailScreen(
+                        assignment = state.assignment,
+                        onBack = vm::back,
+                        onStartScan = vm::startScan,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                is WorkerScreen.Camera -> RouteViewModelScope(current) {
+                    val vm: CameraViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            CameraViewModel(
+                                assignment = current.assignment,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    CameraScreen(
+                        onCancel = vm::cancel,
+                        onPhotoCaptured = vm::onPhotoCaptured,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                is WorkerScreen.Result -> RouteViewModelScope(current) {
+                    val vm: ResultViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            ResultViewModel(
+                                assignment = current.assignment,
+                                inspectionId = current.inspectionId,
+                                photoPath = current.photoPath,
+                                recordRepository = container.recordRepository,
+                                navigator = appViewModel,
+                                messenger = container.messenger,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    ResultScreen(
+                        assignment = current.assignment,
+                        photoPath = current.photoPath,
+                        assessment = state.assessment,
+                        isAssessing = state.isAssessing,
+                        assessmentError = state.assessmentError,
+                        note = state.note,
+                        feedbackScore = state.feedbackScore,
+                        feedbackComment = state.feedbackComment,
+                        isSaving = state.isSaving,
+                        onNoteChange = vm::updateNote,
+                        onFeedbackScoreChange = vm::updateFeedbackScore,
+                        onFeedbackCommentChange = vm::updateFeedbackComment,
+                        onSave = vm::save,
+                        onRetake = vm::retake,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                is WorkerScreen.Scan -> RouteViewModelScope(current) {
+                    val vm: ScanContextViewModel = viewModel(
+                        factory = screenViewModelFactory {
+                            ScanContextViewModel(
+                                assignment = current.assignment,
+                                assignmentRepository = container.assignmentRepository,
+                                navigator = appViewModel,
+                            )
+                        },
+                    )
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    ScanContextScreen(
+                        assignment = current.assignment,
+                        message = state.message,
+                        onBack = vm::back,
+                        onSave = vm::saveInvestigation,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
             }
         }
 
-        state.alert?.let { alert ->
+        alert?.let { currentAlert ->
             CanalGuardAlertDialog(
-                title = alert.title,
-                message = alert.message,
-                onDismissRequest = viewModel::dismissAlert,
+                title = currentAlert.title,
+                message = currentAlert.message,
+                onDismissRequest = appViewModel::dismissAlert,
             )
         }
     }

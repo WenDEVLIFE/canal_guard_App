@@ -1,4 +1,4 @@
-package com.wendev.canalguard.assignments
+package com.wendev.canalguard.features.assignments
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.wendev.canalguard.repository.Assignment
 import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardMetaText

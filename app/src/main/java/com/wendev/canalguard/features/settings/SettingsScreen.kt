@@ -23,7 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.BuildConfig
-import com.wendev.canalguard.assignments.WorkerProfile
+import com.wendev.canalguard.repository.WorkerProfile
 import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardFilterChip
 import com.wendev.canalguard.ui.components.CanalGuardMetaText

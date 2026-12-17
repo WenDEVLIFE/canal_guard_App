@@ -1,4 +1,4 @@
-package com.wendev.canalguard.assignments
+package com.wendev.canalguard.repository
 
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
@@ -16,6 +16,7 @@ import com.wendev.canalguard.firebase.retryOnFirestorePermissionDenied
 import java.util.Date
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.collections.get
 
 data class LocationSnapshot(
     val name: String,

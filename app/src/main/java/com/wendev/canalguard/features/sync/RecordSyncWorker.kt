@@ -10,10 +10,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.google.firebase.auth.FirebaseAuth
-import com.wendev.canalguard.assignments.AssignmentRepository
-import com.wendev.canalguard.assignments.RecordSyncPermanentException
-import com.wendev.canalguard.features.records.LocalRecordStore
-import com.wendev.canalguard.firebase.FirebaseConfig
+import com.wendev.canalguard.di.AppContainer
+import com.wendev.canalguard.repository.RecordSyncPermanentException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -27,16 +25,16 @@ class RecordSyncWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        if (!FirebaseConfig.initialize(applicationContext)) return Result.failure()
+        val container = AppContainer(applicationContext)
+        if (!container.configured) return Result.failure()
+        val assignmentRepository = container.assignmentRepository ?: return Result.failure()
         val user = FirebaseAuth.getInstance().currentUser ?: return Result.success()
         if (user.uid.isBlank()) return Result.success()
-
-        val store = LocalRecordStore(applicationContext)
-        val repository = AssignmentRepository()
+        val recordRepository = container.recordRepository
 
         while (true) {
             val batch = try {
-                store.pendingRecords(BATCH_SIZE)
+                recordRepository.pendingRecords(BATCH_SIZE)
             } catch (_: Exception) {
                 return Result.retry()
             }
@@ -45,13 +43,13 @@ class RecordSyncWorker(
             for (record in batch) {
                 if (isStopped) return Result.retry()
                 try {
-                    repository.syncLocalRecord(record)
+                    assignmentRepository.syncLocalRecord(record)
                 } catch (error: RecordSyncPermanentException) {
-                    runCatching { store.updateSyncState(record.id, "failed", error.message) }
+                    runCatching { recordRepository.updateSyncState(record.id, "failed", error.message) }
                     continue
                 } catch (error: Exception) {
                     runCatching {
-                        store.updateSyncState(
+                        recordRepository.updateSyncState(
                             record.id,
                             "pending",
                             error.message?.takeIf { it.isNotBlank() } ?: "Could not reach the server.",
@@ -61,10 +59,10 @@ class RecordSyncWorker(
                 }
 
                 try {
-                    store.updateSyncState(record.id, "synced", null)
+                    recordRepository.updateSyncState(record.id, "synced", null)
                 } catch (error: Exception) {
                     runCatching {
-                        store.updateSyncState(
+                        recordRepository.updateSyncState(
                             record.id,
                             "pending",
                             error.message?.takeIf { it.isNotBlank() } ?: "Could not save sync state.",

@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.wendev.canalguard.repository.RecordFilter
+import com.wendev.canalguard.repository.RecordSyncState
+import com.wendev.canalguard.repository.ScanRecord
 import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardFilterChip
 import com.wendev.canalguard.ui.components.CanalGuardMetaText

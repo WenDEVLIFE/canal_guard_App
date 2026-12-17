@@ -27,9 +27,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wendev.canalguard.assignments.Assignment
-import com.wendev.canalguard.assignments.AssignmentCard
-import com.wendev.canalguard.assignments.WorkerProfile
+import com.wendev.canalguard.repository.Assignment
+import com.wendev.canalguard.features.assignments.AssignmentCard
+import com.wendev.canalguard.repository.WorkerProfile
 import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardMetricTile
