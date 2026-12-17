@@ -142,7 +142,14 @@ class AssignmentRepository(
         val cache = assignmentCache
         val snapshot = try {
             retryOnFirestorePermissionDenied(auth) { query.get(Source.DEFAULT).await() }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            // A security-rule rejection is not an offline state; surface it so the UI
+            // does not claim cached assignments when the query was actually denied.
+            if (error is FirebaseFirestoreException &&
+                error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+            ) {
+                throw error
+            }
             if (cache != null) {
                 val assignments = sortAssignments(cache.load(uid).map { it.toAssignment() })
                 return AssignmentLoad(assignments, fromCache = true)
