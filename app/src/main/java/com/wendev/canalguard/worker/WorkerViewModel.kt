@@ -11,6 +11,10 @@ import com.wendev.canalguard.assignments.Assignment
 import com.wendev.canalguard.assignments.AssignmentRepository
 import com.wendev.canalguard.assignments.WorkerAccessException
 import com.wendev.canalguard.assignments.WorkerProfile
+import com.wendev.canalguard.features.records.RecordFilter
+import com.wendev.canalguard.features.records.RecordRepository
+import com.wendev.canalguard.features.records.RecordSyncState
+import com.wendev.canalguard.features.records.ScanRecord
 import com.wendev.canalguard.ui.theme.CanalGuardThemeMode
 import com.wendev.canalguard.ui.theme.ThemePreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +37,7 @@ sealed interface WorkerScreen {
     data class Detail(val assignment: Assignment) : WorkerScreen
     data class Camera(val assignment: Assignment) : WorkerScreen
     data class Scan(val assignment: Assignment) : WorkerScreen
+    data class RecordDetail(val record: ScanRecord) : WorkerScreen
 }
 
 data class WorkerAlert(val title: String, val message: String)
@@ -53,12 +58,19 @@ data class WorkerUiState(
     val profileError: String? = null,
     val isChangingPassword: Boolean = false,
     val changePasswordError: String? = null,
+    val records: List<ScanRecord> = emptyList(),
+    val isLoadingRecords: Boolean = false,
+    val recordsError: String? = null,
+    val showingCachedRecords: Boolean = false,
+    val pendingRecordCount: Int = 0,
+    val recordFilter: RecordFilter = RecordFilter(),
 )
 
 class WorkerViewModel(
     private val configured: Boolean,
     private val themePreferences: ThemePreferences,
     private val repository: AssignmentRepository? = if (configured) AssignmentRepository() else null,
+    private val recordRepository: RecordRepository? = if (configured) RecordRepository() else null,
 ) : ViewModel() {
 
     private val initialScreen: WorkerScreen =
@@ -192,6 +204,12 @@ class WorkerViewModel(
                     isSigningOut = false,
                     assignments = emptyList(),
                     showingCachedAssignments = false,
+                    records = emptyList(),
+                    isLoadingRecords = false,
+                    recordsError = null,
+                    showingCachedRecords = false,
+                    pendingRecordCount = 0,
+                    recordFilter = RecordFilter(),
                     screen = WorkerScreen.SignIn,
                     profile = null,
                     profileError = null,
@@ -298,6 +316,94 @@ class WorkerViewModel(
                 message = null,
             )
         }
+        loadRecords()
+    }
+
+    private fun loadRecords() {
+        val repo = recordRepository
+        if (repo == null) {
+            _uiState.update {
+                it.copy(
+                    isLoadingRecords = false,
+                    recordsError = "Could not load records. Try again.",
+                )
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                isLoadingRecords = true,
+                recordsError = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val result = repo.loadRecords()
+                _uiState.update {
+                    it.copy(
+                        records = result.records,
+                        isLoadingRecords = false,
+                        recordsError = null,
+                        showingCachedRecords = result.fromCache,
+                        pendingRecordCount = result.records.count { record ->
+                            record.syncState == RecordSyncState.Pending
+                        },
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingRecords = false,
+                        recordsError = "Could not load records. Try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun refreshRecords() {
+        loadRecords()
+    }
+
+    fun retryRecords() {
+        loadRecords()
+    }
+
+    fun setRecordFilterQuery(query: String) {
+        _uiState.update {
+            it.copy(recordFilter = it.recordFilter.copy(query = query))
+        }
+    }
+
+    fun setRecordFilterFromDate(epochDay: Long?) {
+        _uiState.update {
+            it.copy(recordFilter = it.recordFilter.copy(fromEpochDay = epochDay))
+        }
+    }
+
+    fun setRecordFilterToDate(epochDay: Long?) {
+        _uiState.update {
+            it.copy(recordFilter = it.recordFilter.copy(toEpochDay = epochDay))
+        }
+    }
+
+    fun clearRecordFilters() {
+        _uiState.update {
+            it.copy(recordFilter = RecordFilter())
+        }
+    }
+
+    fun openRecord(record: ScanRecord) {
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.RecordDetail(record),
+                message = null,
+            )
+        }
+    }
+
+    fun backToRecords() {
+        _uiState.update { it.copy(screen = WorkerScreen.Records) }
     }
 
     fun openSettings() {

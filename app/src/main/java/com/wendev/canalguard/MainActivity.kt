@@ -23,6 +23,7 @@ import com.wendev.canalguard.assignments.AssignmentDetailScreen
 import com.wendev.canalguard.assignments.AssignmentListScreen
 import com.wendev.canalguard.features.auth.SignInScreen
 import com.wendev.canalguard.features.dashboard.WorkerDashboardScreen
+import com.wendev.canalguard.features.records.RecordDetailScreen
 import com.wendev.canalguard.features.records.RecordsScreen
 import com.wendev.canalguard.features.scan.CameraScreen
 import com.wendev.canalguard.features.scan.ScanContextScreen
@@ -76,7 +77,8 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
             WorkerScreen.ChangePassword,
             is WorkerScreen.Detail,
             is WorkerScreen.Camera,
-            is WorkerScreen.Scan -> null
+            is WorkerScreen.Scan,
+            is WorkerScreen.RecordDetail -> null
         }
 
         Scaffold(
@@ -149,8 +151,26 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                     modifier = Modifier.padding(padding),
                 )
                 WorkerScreen.Records -> RecordsScreen(
-                    modifier = Modifier.padding(padding),
+                    records = state.records,
+                    filter = state.recordFilter,
+                    isLoading = state.isLoadingRecords,
+                    error = state.recordsError,
+                    showingCachedRecords = state.showingCachedRecords,
+                    pendingRecordCount = state.pendingRecordCount,
+                    onQueryChange = viewModel::setRecordFilterQuery,
+                    onFromDateChange = viewModel::setRecordFilterFromDate,
+                    onToDateChange = viewModel::setRecordFilterToDate,
+                    onClearFilters = viewModel::clearRecordFilters,
+                    onRefresh = viewModel::refreshRecords,
+                    onRetry = viewModel::retryRecords,
+                    onOpenRecord = viewModel::openRecord,
                     onScan = viewModel::openScanTab,
+                    modifier = Modifier.padding(padding),
+                )
+                is WorkerScreen.RecordDetail -> RecordDetailScreen(
+                    record = current.record,
+                    onBack = viewModel::backToRecords,
+                    modifier = Modifier.padding(padding),
                 )
                 WorkerScreen.Settings -> SettingsScreen(
                     profile = state.profile,

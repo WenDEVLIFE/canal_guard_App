@@ -223,15 +223,25 @@ class AssignmentRepository(
         }
         val submittedAt = Timestamp.now()
         if (!existing.exists()) {
+            val inspectionFields = mutableMapOf<String, Any?>(
+                "worker_id" to uid,
+                "investigation_id" to assignment.id,
+                "location_id" to assignment.locationId,
+                "captured_at" to submittedAt,
+                "worker_note" to note.trim().ifBlank { null },
+                "sync_state" to "pending",
+            )
+            assignment.location.canalId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { inspectionFields["canal_id"] = it }
+            assignment.location.canalName
+                ?.takeIf { it.isNotBlank() }
+                ?.let { inspectionFields["canal_name"] = it }
+            assignment.location.name
+                .takeIf { it.isNotBlank() }
+                ?.let { inspectionFields["location_name"] = it }
             firestore.runBatch { batch ->
-                batch.set(inspection, mapOf(
-                    "worker_id" to uid,
-                    "investigation_id" to assignment.id,
-                    "location_id" to assignment.locationId,
-                    "captured_at" to submittedAt,
-                    "worker_note" to note.trim().ifBlank { null },
-                    "sync_state" to "pending",
-                ))
+                batch.set(inspection, inspectionFields)
                 batch.update(task, mapOf(
                     "status" to "submitted",
                     "last_inspection_id" to inspectionId,

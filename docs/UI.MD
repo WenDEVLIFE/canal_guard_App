@@ -185,12 +185,52 @@ Bottom sheet, radius 16dp top, 2dp top border. Title `section` 20/600, six prese
 
 ### 4.6 Records / Record detail
 
-The Records tab shows a centered `CanalGuardEmptyState` (DocumentText badge, "No scans yet",
-"Your saved scans will appear here. Start with Scan canal.", and a "Scan canal" secondary
-action that opens the Scan tab) above future saved rows. Rows as in §3. Detail: local photo
-(if `has_photo`) at 4:3, verdict, severity chip, metric tiles, recommendation, note in a
-`surface` card, and a `meta` block with timestamp, canal id, `model_version`, `app_version`,
-`id` in `caption` 12. Sync state is a pill in the app bar.
+The Records tab has a "Records" top bar and a body padded 16dp horizontally / 12dp vertically
+with 12dp spacing. The status row shows the visible record count (`meta`: "No records",
+"1 record", "N records"), the sync pill ("Offline · N pending" when loaded from cache, or
+"N pending" when any pending record exists), and a "Refresh" text action. Below it are a
+"Canal ID or name" search field (`CanalGuardTextField`) and a row of `CanalGuardFilterChip`
+controls: "From date" / "To date" open the native `DatePickerDialog` and show the selected
+`yyyy-MM-dd` date when active, with a "Clear" text action when any filter is active. Filtering
+matches case-insensitive substrings over canal ID, canal name, location ID, location name, and
+record ID; the date range is inclusive on the record's captured date in the device time zone
+(records without a timestamp fail active date filters).
+
+Rows are newest first, grouped by day under a `meta` 14 SemiBold date header ("Dec 17, 2026",
+"Unknown date"), and reuse `CanalGuardRecordRow` (canal display name fallback, time, severity
+chip — missing severity renders neutral Inconclusive — and per-row sync state Pending / Synced /
+Failed; failed rows stay visible). States are distinct: centered spinner + "Loading records…"
+on initial load, centered error message + "Try again" when no records are cached, a small
+"Refreshing records…" row above existing rows on refresh, centered `CanalGuardEmptyState`
+(DocumentText badge, "No scans yet", "Your saved scans will appear here. Start with Scan canal.",
+"Scan canal" action) when there are no records, and "No matching scans" / "Try changing the
+canal search or date range." with "Clear filters" when filters exclude everything.
+
+Detail has a "Record" top bar with the back icon; the sync pill (Pending / Synced / Failed) sits
+in a compact row directly under the app bar because the 48dp trailing slot is too narrow for
+text (and "Not yet on the server." accompanies Pending). The scrollable 16dp-padded body shows:
+
+- **Local photo area** at 4:3 (16dp radius, `surface` fill, 1dp `line` border) — decoded from
+  `photoPath` when present; otherwise a neutral placeholder with the Camera glyph and copy
+  "No photo on this device." / "Photos stay on this phone.", "Photo is not available on this
+  device." when `has_photo` is set without a local path, or "Photo removed from this device."
+  when the local file is gone.
+- **Verdict** (`title` 24/600): "No target defect visible in this photo." /
+  "No damage detected in this photo." / "No waste detected in this photo." for `NO_*` statuses,
+  "Visible condition recorded" when severity exists without a status, else "Assessment not
+  recorded". Severity chip only when severity is present (Inconclusive is neutral); otherwise
+  "No severity assessment recorded." in `meta`.
+- **Metric tiles** in one row (12dp gap): Detections and Coverage (`%`, "—" when absent), with
+  localized content descriptions ("Detections, 3", "Coverage, 12 percent", or "not recorded").
+- **Recommendation** section (`body`, "No recommendation recorded." when absent).
+- **Worker note** in a `surface` card ("No note was added." when blank) plus the immutable-record
+  copy "Records cannot be edited. Scan again to add a correction."
+- **Meta block** in `caption` 12: Timestamp, Canal ID, optional Scan mode and Schema version,
+  Model version, App version, Record ID, and severe "Last error: …" when sync failed.
+
+`features/records/RecordRepository.kt` maps Firestore `inspections` (nested `assessment` with
+top-level fallbacks) into `ScanRecord`; `photoPath` stays null until Local Photo Storage is
+wired, and the screen handles placeholder/missing-photo states.
 
 ### 4.7 Settings
 
@@ -241,8 +281,8 @@ No worker-facing accuracy numbers; model file names only.
 | Home | "Loading profile…" / "Fetching your profile…" hero placeholders, assignment metrics still shown | centered EmptyState "No assignments yet" / "Your supervisor will assign work. Refresh when connected." with Refresh under Assigned work | pill `Offline · cached` in status row; message "Showing cached assignments. Reconnect to refresh." | status message in `inkMuted`; e.g. "Could not load assignments. Try again." or "Signed in, but assignments could not load. Try Refresh." |
 | Camera | shutter disabled, `line` ring | — | identical to online; no network banner in camera | permission denied: full-screen explanation + "Open settings" |
 | Result | "Assessing…" skeleton over the 3 tiles, 400 ms max | status `NO_*` → neutral sentence, chip hidden | save still allowed | inference failed: "Scan did not complete — retake" |
-| Records | 3 skeleton rows | centered EmptyState "No scans yet" / "Your saved scans will appear here. Start with Scan canal." with "Scan canal" action | every row shows its own sync state | row-level `failed` with `last_error` in `meta` |
-| Record detail | spinner in image area | — | `pending` pill | "Photo removed from this device." when the JPEG is gone |
+| Records | centered spinner + "Loading records…" (small "Refreshing records…" row when rows already exist) | centered EmptyState "No scans yet" / "Your saved scans will appear here. Start with Scan canal." with "Scan canal" action; filtered-empty shows "No matching scans" + "Clear filters" | status pill "Offline · N pending" / "N pending"; every row shows its own sync state | centered "Could not load records. Try again." + "Try again" when empty; message above rows when cached; failed rows stay visible as `Failed` and detail shows `Last error` |
+| Record detail | — (photo decode is synchronous; placeholder shows until a bitmap is available) | — | `Pending` pill + "Not yet on the server." | "Photo removed from this device." when the JPEG is gone; severe `Last error` in `meta` when sync failed |
 
 Empty and offline are different states; never render one as the other. No screen ever
 shows "0 results" for an error.
