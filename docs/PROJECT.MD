@@ -57,7 +57,7 @@ app/src/main/java/com/wendev/canalguard/
   ui/previews/         PreviewFixtures, ComponentPreviews, PreviewSurface
 ```
 
-Planned modules (not yet implemented): `capture/` (CameraX), `inference/` (LiteRT, letterbox, NMS, model lifecycle), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue).
+Planned modules (not yet implemented): `capture/` (CameraX), `inference/` (LiteRT binding, letterbox, NMS; the model lifecycle state machine lives in `inference/ModelLifecycle.kt`), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue).
 
 `assessment/` is a port, not a rewrite of the rules. Status, severity, action and
 recommendation text must match the Python engine verbatim, because the contract in
@@ -141,6 +141,19 @@ Photo deletion is a local policy and never deletes the record (`docs/INSPECTION_
 from `loading` and `scanning`. Only one interpreter is resident. Switching mode stops
 accepting input, waits for the in-flight scan, releases the interpreter, then loads the
 other model. Reuse the interpreter across scans in a session; never reload per photo.
+
+Implemented in `inference/ModelLifecycle.kt`: `ModelLifecycle` exposes `state`, `activeModel`,
+and `lastError` `StateFlow`s and serializes `selectModel`, `scan`, and `stop` with a `Mutex`
+(`load`/`close` run on an injectable `ioDispatcher`, default `Dispatchers.IO`). Switching
+closes the resident interpreter before loading the other model, an in-flight `scan` holds
+the lock so switching waits for it to finish, and load/scan failures release the handle
+and enter `Error`; `selectModel` retries from `Error` and `stop()` resets to `Idle`.
+Loading is abstracted behind `ModelInterpreterLoader`/`ModelInterpreter`, so the state
+machine is unit-tested without assets in
+`app/src/test/java/com/wendev/canalguard/inference/ModelLifecycleTest.kt` (9 tests). LiteRT
+2.3.0 (`com.google.ai.edge.litert:litert`) is added to the version catalogue and app
+dependencies; real LiteRT `Interpreter` binding and model asset loading remain for the
+preprocessing/inference tasks.
 
 ## 9. External dependencies
 
