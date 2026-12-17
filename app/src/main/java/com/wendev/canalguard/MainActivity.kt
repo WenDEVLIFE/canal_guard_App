@@ -23,8 +23,10 @@ import com.wendev.canalguard.assignments.AssignmentDetailScreen
 import com.wendev.canalguard.assignments.AssignmentListScreen
 import com.wendev.canalguard.features.auth.SignInScreen
 import com.wendev.canalguard.features.dashboard.WorkerDashboardScreen
+import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.features.records.RecordDetailScreen
 import com.wendev.canalguard.features.records.RecordsScreen
+import com.wendev.canalguard.features.result.ResultScreen
 import com.wendev.canalguard.features.scan.CameraScreen
 import com.wendev.canalguard.features.scan.ScanContextScreen
 import com.wendev.canalguard.features.scan.ScanEntryScreen
@@ -50,9 +52,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val configured = FirebaseConfig.initialize(this)
         val themePreferences = ThemePreferences(applicationContext)
+        val localRecordStore = LocalRecordStore(applicationContext)
         setContent {
             val factory = remember(configured) {
-                WorkerViewModel.factory(configured, themePreferences)
+                WorkerViewModel.factory(configured, themePreferences, localRecordStore)
             }
             val viewModel: WorkerViewModel = viewModel(factory = factory)
             WorkerApp(viewModel)
@@ -77,6 +80,7 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
             WorkerScreen.ChangePassword,
             is WorkerScreen.Detail,
             is WorkerScreen.Camera,
+            is WorkerScreen.Result,
             is WorkerScreen.Scan,
             is WorkerScreen.RecordDetail -> null
         }
@@ -214,6 +218,23 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                     onPhotoCaptured = { path ->
                         viewModel.completeCapture(current.assignment, path)
                     },
+                    modifier = Modifier.padding(padding),
+                )
+                is WorkerScreen.Result -> ResultScreen(
+                    assignment = current.assignment,
+                    photoPath = current.photoPath,
+                    assessment = state.assessment,
+                    isAssessing = state.isAssessingResult,
+                    assessmentError = state.assessmentError,
+                    note = state.resultNote,
+                    feedbackScore = state.feedbackScore,
+                    feedbackComment = state.feedbackComment,
+                    isSaving = state.isSavingResult,
+                    onNoteChange = viewModel::updateResultNote,
+                    onFeedbackScoreChange = viewModel::updateFeedbackScore,
+                    onFeedbackCommentChange = viewModel::updateFeedbackComment,
+                    onSave = viewModel::saveResult,
+                    onRetake = { viewModel.retakeScan(current.assignment) },
                     modifier = Modifier.padding(padding),
                 )
                 is WorkerScreen.Scan -> ScanContextScreen(

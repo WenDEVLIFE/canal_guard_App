@@ -170,12 +170,68 @@ captured JPEGs are written temporarily to `cacheDir` before the scan context scr
 
 ### 4.4 Result
 
-Image area 45% of viewport height, `ContentScale.Crop`, boxes drawn as 2dp strokes in the
-severity colour with a 1dp `surface` halo — no labels on boxes, no confidence numbers.
+`features/result/ResultScreen.kt` renders `WorkerScreen.Result` behind a "Result" top app bar whose
+back arrow returns to the camera for a retake. The root `BoxWithConstraints` sizes the photo
+area to 45% of the available viewport height: a full-width 16dp-radius (`CanalGuardRadii.sheet`)
+`surface` box with a 1dp `line` border. It decodes `photoPath` with a downsampled
+`BitmapFactory` call and displays the image with `ContentScale.Crop` and content description
+"Captured photo"; a missing path, missing file, or decode failure falls back to a neutral
+placeholder ("No photo captured." / "Photo preview unavailable on this device.") with no crash.
 
-Then, in order: verdict in `display` 32/600 (sentence case, e.g. "Possible damage
-detected"), severity chip, three metric tiles in one row (gap 8dp; detections, coverage,
-severity), recommendation in `body` 16, note row, 16dp, Save 56dp.
+The scrollable body (16dp padding, 16dp spacing between blocks) then shows, in order:
+
+- **Assessment states** — while `isAssessing`, a card with a spinner and "Assessing…" replaces
+  the verdict/metrics and Save is disabled. On `assessmentError`, the card shows the error
+  copy in `severe` (default "Scan did not complete — retake"), a muted "This scan was not saved.
+  Retake the photo to try again." line, and a "Retake photo" secondary action; Save is disabled
+  so a half-record is never saved. When `assessment == null`, an honest neutral card reads
+  "Assessment unavailable" / "No assessment result is available for this scan. You can still
+  add a note and save this scan on this device." with no severity, recommendation, metrics, or
+  category badges; Save remains allowed because the local capture can still be kept.
+- **Verdict & severity** — verdict in `title` 24/600 sentence case (e.g. "Possible damage
+  detected"). No-target statuses (`NO_TARGET_DEFECTS_DETECTED`, `NO_DAMAGE_DETECTED`,
+  `NO_WASTE_DETECTED`) use the assessment's neutral sentence (falling back to "No target defect
+  visible in this photo." / "No damage detected in this photo." / "No waste detected in this
+  photo.") and hide the severity chip. Otherwise the `CanalGuardSeverityChip` (label
+  `Severe` / `Moderate` / `Minor` / `Inconclusive`, icon + word + tone) appears when severity
+  is recorded, beside an optional muted "Mode: Damage/Waste" meta line.
+- **Visual encoding badges** (`features/result/DetectionVisualEncoding.kt`) — one
+  `DetectionCategoryBadge` per present `DetectionCategory` in a horizontally scrollable row:
+  a 32dp rounded-12dp tinted icon tile + 8dp gap + `meta` label, never colour alone — Damage
+  (`DangerTriangle`, `severe` / `severeTint`), Waste (`TrashBinTrash`, `moderate` /
+  `moderateTint`), Metal (`Wrench`, `minor` / `minorTint`), announced to TalkBack as
+  "`<label>` category".
+- **Metric tiles** — two `CanalGuardMetricTile`s in one row (8dp gap): Detections and Coverage
+  (rounded percentage). Absent values show "—" with "not recorded" semantics; no fabricated
+  counts or confidence numbers.
+- **Recommendation** and **Action** sections — `section` headings with `body` 16 copy, falling
+  back to muted "No recommendation recorded." / "No action recorded." when blank.
+- **Note row** — 56dp `CanalGuardNoteRow` ("Note" / note text or "Add a note") opening a
+  Material3 `AlertDialog` with a "Worker note" multiline `CanalGuardTextField` and Cancel /
+  Done `CanalGuardTextButton`s; Done commits the draft through `onNoteChange`.
+- **Feedback card** — optional NPS-style form: "Feedback", "How likely are you to recommend
+  CanalGuard to another field worker?", "0 = Not likely · 10 = Very likely", 11
+  `CanalGuardFilterChip` scores (0–10, 48dp minimum width, horizontally scrollable
+  `selectableGroup`), and an optional multiline "Feedback comment (optional)" field. Feedback
+  is optional and never blocks Save.
+
+A sticky bottom Save area (16dp padding) holds the 56dp primary "Save" button, disabled while
+saving, while assessing, or after an assessment error. Save first upserts a
+`LocalScanRecordEntity` into the Room database `canalguard.db` (`scan_records`) with
+`syncState = "pending"`, then calls the existing `AssignmentRepository.saveInvestigation`
+best-effort. If the local insert fails the worker stays on Result with a "Could not save
+result" alert; if only the remote call fails the local record keeps its pending state and
+`lastError`, and the app returns to Home with "Result saved on this device. Sync pending."
+Otherwise it returns to Home with "Result saved.".
+
+Detection-box overlays are not drawn yet because the TFLite inference/assessment pipeline is
+still pending: live captures currently reach Result with `assessment == null` and show the
+honest "Assessment unavailable" state, while parameterless previews cover populated (moderate
+severity, badges, metrics, note, score 8 with comment), no-assessment, assessing, error, and
+no-target results. When box overlays are added they are drawn as 2dp strokes in the severity
+colour with a 1dp `surface` halo — no labels on boxes, no confidence numbers. The Result
+screen never uses green, never labels a no-detection result "safe" / "passed" / "OK", and never
+fabricates detections, metrics, or recommendations.
 
 ### 4.5 Note sheet
 
@@ -280,7 +336,7 @@ No worker-facing accuracy numbers; model file names only.
 | Sign in | button shows spinner, label hidden, still 56dp | — | banner: "Connect once to sign in" | field-level message, plus "Check your connection" for network codes |
 | Home | "Loading profile…" / "Fetching your profile…" hero placeholders, assignment metrics still shown | centered EmptyState "No assignments yet" / "Your supervisor will assign work. Refresh when connected." with Refresh under Assigned work | pill `Offline · cached` in status row; message "Showing cached assignments. Reconnect to refresh." | status message in `inkMuted`; e.g. "Could not load assignments. Try again." or "Signed in, but assignments could not load. Try Refresh." |
 | Camera | shutter disabled, `line` ring | — | identical to online; no network banner in camera | permission denied: full-screen explanation + "Open settings" |
-| Result | "Assessing…" skeleton over the 3 tiles, 400 ms max | status `NO_*` → neutral sentence, chip hidden | save still allowed | inference failed: "Scan did not complete — retake" |
+| Result | "Assessing…" card with spinner replaces verdict/metrics while `isAssessingResult`; Save disabled | no assessment yet → neutral "Assessment unavailable" card (Save still allowed); status `NO_*` → neutral sentence, chip hidden | save still allowed: local Room record saved as `pending`, then best-effort Firestore save ("Result saved on this device. Sync pending." when remote fails) | "Scan did not complete — retake" in `severe` + "Retake photo" secondary action; Save disabled; local save failure shows a "Could not save result" alert and stays on Result |
 | Records | centered spinner + "Loading records…" (small "Refreshing records…" row when rows already exist) | centered EmptyState "No scans yet" / "Your saved scans will appear here. Start with Scan canal." with "Scan canal" action; filtered-empty shows "No matching scans" + "Clear filters" | status pill "Offline · N pending" / "N pending"; every row shows its own sync state | centered "Could not load records. Try again." + "Try again" when empty; message above rows when cached; failed rows stay visible as `Failed` and detail shows `Last error` |
 | Record detail | — (photo decode is synchronous; placeholder shows until a bitmap is available) | — | `Pending` pill + "Not yet on the server." | "Photo removed from this device." when the JPEG is gone; severe `Last error` in `meta` when sync failed |
 

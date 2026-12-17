@@ -1,13 +1,13 @@
 # CanalGuard App — Task Tracker
 
 **Last Updated**: 2026-12-17  
-**Status**: Implementation In Progress — theme (light/dark/system with persistence), component library, shared Firebase context, worker-only auth gate, ViewModel state management, worker dashboard Home tab, separate Assigned work tab, assignment list/detail/scan-context flows, the Home/Assigned/Scan/Records/Settings bottom navigation shell, modernized worker UI (12dp control / 16dp card-and-sheet radii, pill-indicator bottom navigation, shared `EmptyState`, shared `AssignmentCard`, polished sign-in card and empty states), the modern Settings menu (profile header card, icon menu rows for Profile, Change password, and About the app, Theme chips, severe Sign out row), the Camera preview & capture screen (CameraX 1.7 `CameraScreen` with CAMERA permission flow, torch toggle, framing overlay, and `ImageCapture` still capture wired between Start scan and `ScanContextScreen`), and the Records list/detail/filters with the offline pending indicator (Firestore-backed `RecordRepository`, day-grouped `RecordsScreen`, `RecordDetailScreen`) are implemented; Room persistence, local photo storage, sync worker, and AI inference remain.
+**Status**: Implementation In Progress — theme (light/dark/system with persistence), component library, shared Firebase context, worker-only auth gate, ViewModel state management, worker dashboard Home tab, separate Assigned work tab, assignment list/detail/scan-context flows, the Home/Assigned/Scan/Records/Settings bottom navigation shell, modernized worker UI (12dp control / 16dp card-and-sheet radii, pill-indicator bottom navigation, shared `EmptyState`, shared `AssignmentCard`, polished sign-in card and empty states), the modern Settings menu (profile header card, icon menu rows for Profile, Change password, and About the app, Theme chips, severe Sign out row), the Camera preview & capture screen (CameraX 1.7 `CameraScreen` with CAMERA permission flow, torch toggle, framing overlay, and `ImageCapture` still capture wired to the Result screen), the Result & assessment display (`ResultScreen` verdict/severity/badges/metrics/recommendation/action, note dialog, NPS-style 0–10 feedback, sticky Save) with local Room persistence (`canalguard.db` / `scan_records`), and the Records list/detail/filters with the offline pending indicator (Firestore-backed `RecordRepository`, day-grouped `RecordsScreen`, `RecordDetailScreen`) are implemented; live AI inference/assessment production, SyncWorker and Room-to-Records merging, and local photo storage remain.
 
 ## Overview
 
 This task tracker organizes implementation work across three domains: **UI (Jetpack Compose)**, **Backend (Firebase/Room)**, and **AI Integration (TFLite inference)**. Each domain has independent progress tracking with shared dependencies.
 
-**Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes. On the emulator (Pixel Tablet, persisted offline worker session with cached inspection `loc4-inspection-1` for `loc4-l1`), a fresh install and cold launch restored the cached worker profile and assignments onto the Home dashboard; tapping Records rendered "1 record" + "1 pending" pill + Refresh + "Canal ID or name" search field + From date/To date chips, grouped the pending `loc4-l1` row under "Dec 14, 2026" with the neutral Inconclusive chip and Pending sync label; typing a non-matching query showed "No matching scans" + "Clear filters", Clear restored the row, opening From date launched the native date picker, selecting 2026-12-17 filtered the older record out, and tapping the row opened Record detail (sync pill + "Not yet on the server.", 4:3 "No photo on this device." placeholder, "Assessment not recorded", "No severity assessment recorded.", Detections/Coverage "—" tiles, "No recommendation recorded.", Worker note card with the immutability copy, and caption meta block with timestamp, canal ID, versions, and record ID) with the bottom nav hidden; Back returned to Records and no FATAL exceptions appeared in logcat. Earlier session checks verified the modernized Home dashboard, Assigned work, Scan, Settings, Profile/Change password/About sub-screens, sign-in screen with cleared data, and Light/System/Dark persistence. Real worker sign-in/password change/sign-out and a populated assessment record still need verified credentials/data. See `docs/FIREBASE.md` for the shared Firebase contract.
+**Current verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes, including KSP 2.3.16 code generation for Room 2.8.5 (`LocalScanRecordDao_Impl` generated for `canalguard.db`). On the emulator (Pixel Tablet, persisted offline worker session), `adb install -r` and a cold launch restored the cached worker profile on the Dashboard; tapping Scan rendered the "No scan in progress" empty state and Settings rendered the profile header, menu rows, theme chips, and Sign out, with no `FATAL EXCEPTION` in logcat. The emulator currently has no cached assignments, so the Camera → Result → Save runtime path could not be reached without real credentials; `ResultScreen` states are covered by parameterless previews, and no raw `Text(` calls or hardcoded hex colours were added outside the shared wrappers/theme. Earlier session checks verified the modernized Home dashboard, Assigned work, Scan, Settings, Profile/Change password/About sub-screens, sign-in screen with cleared data, and Light/System/Dark persistence. Real worker sign-in/password change/sign-out and a populated assessment record still need verified credentials/data. See `docs/FIREBASE.md` for the shared Firebase contract.
 
 **CameraScreen build verification**: `.\gradlew.bat :app:assembleDebug --console=plain` passes with CameraX 1.7.0 (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`). `CameraScreen` adds no raw `Text(` calls and no hardcoded hex colours; parameterless `Camera` and `Camera – permission denied` previews cover the camera chrome and permission-denied content. Real camera runtime verification (permission prompt, `PreviewView` preview, torch, still capture, and the unavailable fallback) is still pending because no emulator/device was attached and reaching the camera requires a signed-in worker session with a cached assignment.
 
@@ -46,7 +46,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 - [x] Framing overlay (optional, for worker guidance)
 - [x] Photo capture button with success state feedback
 
-*Note: `features/scan/CameraScreen.kt` implements CameraX 1.7 preview (`PreviewView` `FILL_CENTER` + `ImageCapture` with `CAPTURE_MODE_MINIMIZE_LATENCY`) and reuses the `CanalGuardCameraModeBanner`, `CanalGuardBackButton`, `CanalGuardTorchToggle`, `CanalGuardFramingHint`, and `CanalGuardShutter` components. `WorkerViewModel.startScan` now opens `WorkerScreen.Camera`; capture saves a temporary JPEG under `cacheDir` and `completeCapture` stores `lastCapturedPhotoPath` and navigates to `WorkerScreen.Scan` (`ScanContextScreen`) with non-error feedback. First camera entry requests CAMERA; denial shows a full-screen explanation with "Open settings" and an `ON_RESUME` recheck; binding failures show a "Camera unavailable" fallback with "Try again"; framing hints/inline hints replace the pill text for 2 s without toast. Real on-device camera verification depends on an assignment/session, and the model pipeline remains pending.*
+*Note: `features/scan/CameraScreen.kt` implements CameraX 1.7 preview (`PreviewView` `FILL_CENTER` + `ImageCapture` with `CAPTURE_MODE_MINIMIZE_LATENCY`) and reuses the `CanalGuardCameraModeBanner`, `CanalGuardBackButton`, `CanalGuardTorchToggle`, `CanalGuardFramingHint`, and `CanalGuardShutter` components. `WorkerViewModel.startScan` opens `WorkerScreen.Camera`; capture saves a temporary JPEG under `cacheDir` and `completeCapture` stores `lastCapturedPhotoPath` and navigates to `WorkerScreen.Result(assignment, inspectionId, photoPath)` (`ResultScreen`), with non-error feedback handled there. First camera entry requests CAMERA; denial shows a full-screen explanation with "Open settings" and an `ON_RESUME` recheck; binding failures show a "Camera unavailable" fallback with "Try again"; framing hints/inline hints replace the pill text for 2 s without toast. `WorkerScreen.Scan` (`ScanContextScreen`) and the `saveInvestigation` flow remain for compatibility. Real on-device camera verification depends on an assignment/session, and the model pipeline remains pending.*
 
 **Dependencies**: docs/PROJECT.MD §8 Model lifecycle  
 **Blocked By**: None  
@@ -75,12 +75,12 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 5. Result & Assessment Display
-- [ ] `ResultScreen` — Show severity, recommendation, action
-- [ ] Visual encoding (icons for damage/waste/metal)
-- [ ] NPS-style feedback collection form
-- [ ] Save to local Room database
+- [x] `ResultScreen` — Show severity, recommendation, action
+- [x] Visual encoding (icons for damage/waste/metal)
+- [x] NPS-style feedback collection form
+- [x] Save to local Room database
 
-*Note: `CanalGuardSeverityChip`, `CanalGuardMetricTile`, and `CanalGuardCoverageBar` are available for the Result screen.*
+*Note: `features/result/ResultScreen.kt` (with `ResultModels.kt` and `DetectionVisualEncoding.kt`) covers loaded, no-assessment ("Assessment unavailable"), `isAssessing` ("Assessing…" card), `assessmentError` ("Scan did not complete — retake" + "Retake photo", Save disabled), and `NO_*` no-target states. A "Result" top app bar returns to the camera for retake; the photo area is 45% of the available viewport height with a downsampled `BitmapFactory` decode, `ContentScale.Crop`, and neutral placeholders when no photo or decode fails. Loaded results show the verdict in `title`, the `CanalGuardSeverityChip` (hidden for `NO_*` statuses), `DetectionCategoryBadge` badges (Damage `DangerTriangle`, Waste `TrashBinTrash`, Metal `Wrench`; 32dp rounded-12dp tinted icon tile + label, never colour alone), Detections/Coverage `CanalGuardMetricTile`s, Recommendation and Action sections, a 56dp note row opening a "Worker note" `AlertDialog`, and an optional NPS-style feedback card (11 `CanalGuardFilterChip` scores 0–10 plus optional comment). The sticky 16dp-padded Save button is disabled while saving/assessing/errored. Camera capture (`WorkerViewModel.completeCapture`) now routes to `WorkerScreen.Result` (bottom nav hidden); `WorkerScreen.Scan`/`ScanContextScreen` remain for compatibility. Save upserts a `LocalScanRecordEntity` (id = generated inspection UUID) into Room `canalguard.db` (`scan_records`, `syncState = "pending"`) via `LocalRecordStore`, then calls the existing `AssignmentRepository.saveInvestigation` best-effort; a local insert failure stays on Result with a "Could not save result" alert, a remote failure records `lastError` on the pending local record and returns to Home with "Result saved on this device. Sync pending." (otherwise "Result saved."). Live `assessment` is null until model/assessment integration, so live captures show the honest "Assessment unavailable" card while previews cover populated/no-assessment/assessing/error/no-target results; SyncWorker and merging Room records into the Records read path remain pending.*
 
 **Dependencies**: docs/PROJECT.MD §5 Data flow  
 **Blocked By**: None  
@@ -126,15 +126,15 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ---
 
 ### 3. Record Storage (Room + Firebase Sync)
-- [ ] `Records` DAO with UUID primary key
-- [ ] Insert assessment into Room immediately (offline-first)
+- [x] `Records` DAO with UUID primary key — `LocalScanRecordDao` (`features/records/LocalScanRecord.kt`) over `scan_records` uses the generated inspection UUID as `@PrimaryKey` and provides upsert, newest-first list, by-id lookup, and sync-state update queries
+- [x] Insert assessment into Room immediately (offline-first) — `WorkerViewModel.saveResult` upserts `LocalScanRecordEntity` (assessment fields when present, `syncState = "pending"`) before the best-effort Firestore `saveInvestigation`; remote failures are recorded in `lastError`
 - [ ] `SyncWorker` drains queue of up to 10 records per batch
 - [ ] Firestore sync on network availability
 - [x] Duplicate inspection ids do not overwrite the existing Firestore inspection (`saveInvestigation` checks existence by inspection id)
 - [x] Worker profile read (`AssignmentRepository.loadProfile` → `WorkerProfile`) with `Source.DEFAULT` and `Source.CACHE` fallback for the Profile screen
 - [x] Worker password change (`AssignmentRepository.changePassword`: `reauthenticate` with `EmailAuthProvider` then `updatePassword`; 12-character minimum enforced client-side and weak/incorrect-credential errors mapped in `WorkerViewModel`)
 
-*Note: `saveInvestigation` currently writes the inspection directly to Firestore and updates the parent investigation status; the Room store and WorkManager sync queue are still pending.*
+*Note: `LocalRecordStore` wraps `CanalGuardDatabase` (`canalguard.db`, version 1, Room 2.8.5 via KSP 2.3.16) with `save`/`records`/`record`/`updateSyncState`. `WorkerViewModel.saveResult` inserts the local record first, then calls `saveInvestigation` for the existing direct Firestore write and task-status update; on remote failure the Room row stays `pending` with `lastError`, and the Home message says "Result saved on this device. Sync pending." `RecordRepository`/`RecordsScreen` still read Firestore inspections only — merging `scan_records` into that read path and the WorkManager `SyncWorker` queue remain pending.*
 
 **Dependencies**: docs/PROJECT.MD §7 Offline behaviour  
 **Blocked By**: None  
@@ -214,7 +214,7 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 ### 2. Error Recovery & Offline Handling
 - [x] Catch Firebase auth exceptions at sign-in — `WorkerViewModel` handles `WorkerAccessException` (wrong role, missing profile, disabled worker) and generic sign-in failures with user-facing messages
 - [ ] Show "Connect once to sign in" on offline launch — generic sign-in error copy is used; no offline-specific banner
-- [ ] Handle token expiry gracefully (scans still save, sync defers) — offline session restore exists, but scan/sync deferral awaits Room + SyncWorker
+- [ ] Handle token expiry gracefully (scans still save, sync defers) — offline session restore exists and Result saves locally to Room before a best-effort remote sync, but the SyncWorker deferral/retry queue and 403 refresh-and-retry are not implemented
 - [x] Surface direct investigation-save failures with a retry message and preserve the generated inspection ID (`WorkerViewModel.saveInvestigation`)
 - [ ] Report background sync failures without blocking app — requires the SyncWorker queue (not yet implemented)
 
@@ -237,14 +237,13 @@ This task tracker organizes implementation work across three domains: **UI (Jetp
 
 ## Next Steps (Priority Order)
 
-1. **Verify camera runtime on device** — exercise the permission prompt/denial, preview, torch, still capture, and unavailable fallback on a signed-in session with a cached assignment
-2. **Export TFLite int8** — run the `Skill-TFLite-Export` skill first; bundle model assets and exclude them from Git
-3. **Port assessment rules** — Kotlin must match the Python engine verbatim
-4. **Implement inference pipeline** — lifecycle → letterbox → detection → NMS
-5. **Build Result screen** — wire severity/metric/coverage components and the note sheet (Records list/detail already read Firestore inspections; local photo paths await Room)
-6. **Build Room database and SyncWorker** — offline-first record storage, sync queue, local photo storage (populate `ScanRecord.photoPath`), and deletion policy
-7. **Finish auth polish** — offline "Connect once to sign in" copy, token-expiry/403 refresh-and-retry handling for Firestore reads, and optional WorkManager retry for offline sign-out reporting
-8. **Align SDK configuration and add tests** — reconcile `compileSdk`/`targetSdk` with the spec, and add unit/integration coverage
+1. **Export TFLite int8 and port assessment rules** — run the `Skill-TFLite-Export` skill first, bundle model assets and exclude them from Git; port `condition_assessment.py` to Kotlin verbatim (status/severity/action strings)
+2. **Implement inference pipeline** — model lifecycle → letterbox → detection → NMS, then feed `AssessmentResult` (and 2dp severity box overlays) into `completeCapture` so live Results leave the honest "Assessment unavailable" state
+3. **Build SyncWorker and merge Room records into Records** — drain `scan_records` (up to 10 per batch) on network availability, retry/record `lastError`, and teach `RecordRepository` to read/merge Room + Firestore records with local photo paths
+4. **Implement local photo storage** — move captured JPEGs from `cacheDir` to app-private files storage, store the path in Room, and apply the delete-photo-keep-record policy
+5. **Verify camera → Result → Save on device** — with a signed-in worker and cached assignment, exercise permission/capture, populated and no-assessment Result states, note dialog, feedback, Save local insert + Firestore sync fallback, and Records visibility
+6. **Finish auth polish** — offline "Connect once to sign in" copy, token-expiry/403 refresh-and-retry handling for Firestore reads, and optional WorkManager retry for offline sign-out reporting
+7. **Align SDK configuration and add tests** — reconcile `compileSdk`/`targetSdk` with the spec, and add unit/integration coverage for assessment rules, letterbox, NMS, and Room save/sync state
 
 ## Dependencies Between Domains
 
@@ -266,4 +265,4 @@ graph TD
 
 ---
 
-*Updated on 2026-12-17 to reflect the worker dashboard Home tab, separate Assigned work tab, modernized worker UI (shape tokens, bottom-nav pill indicator, EmptyState, shared AssignmentCard, Dashboard/Assigned/Detail/Scan/Records/Sign-in polish), shared Firebase context, worker-only auth/session gate, ViewModel state management, the CameraX 1.7 Camera preview & capture screen wired between Start scan and Scan context (build/preview verified; on-device runtime verification pending), the Records list/detail with canal search, From/To date filters, day grouping, and offline pending sync indicator (build/emulator verified against a cached pending inspection), and remaining Room/local photo storage/sync/inference work.*
+*Updated on 2026-12-17 to reflect the worker dashboard Home tab, separate Assigned work tab, modernized worker UI (shape tokens, bottom-nav pill indicator, EmptyState, shared AssignmentCard, Dashboard/Assigned/Detail/Scan/Records/Sign-in polish), shared Firebase context, worker-only auth/session gate, ViewModel state management, the CameraX 1.7 Camera preview & capture screen now routing to the Result screen, the Result & assessment display (`ResultScreen` populated/no-assessment/assessing/error/no-target states, Damage/Waste/Metal category badges, note dialog, 0–10 feedback, sticky Save), offline-first Room persistence (`CanalGuardDatabase` `canalguard.db` / `scan_records` via KSP 2.3.16 + Room 2.8.5) with a best-effort Firestore save, the Records list/detail with canal search, From/To date filters, day grouping, and offline pending sync indicator, and the remaining AI inference/assessment production, SyncWorker/Room-record merging, and local photo storage work.*

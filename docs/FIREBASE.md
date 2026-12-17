@@ -45,7 +45,13 @@ Android currently ships the hosted-test config from `app/google-services.json` a
 
 ## Initialization flow
 
-`MainActivity.onCreate` → `installSplashScreen()` → `FirebaseConfig.initialize(this)` (auto-init from `google-services.json`, otherwise `BuildConfig.FIREBASE_*` fallback from `local.properties`/environment; returns `configured = false` if nothing is available) + `ThemePreferences(applicationContext)` → `WorkerViewModel.factory(configured, themePreferences)` → `WorkerApp` collecting `uiState` with `collectAsStateWithLifecycle()` and applying `CanalGuardTheme(themeMode = state.themeMode)` around the Scaffold and alert dialog.
+`MainActivity.onCreate` → `installSplashScreen()` → `FirebaseConfig.initialize(this)` (auto-init from `google-services.json`, otherwise `BuildConfig.FIREBASE_*` fallback from `local.properties`/environment; returns `configured = false` if nothing is available) + `ThemePreferences(applicationContext)` + `LocalRecordStore(applicationContext)` (Room `canalguard.db` / `scan_records`) → `WorkerViewModel.factory(configured, themePreferences, localRecordStore)` → `WorkerApp` collecting `uiState` with `collectAsStateWithLifecycle()` and applying `CanalGuardTheme(themeMode = state.themeMode)` around the Scaffold and alert dialog.
+
+## Result local save + assessment display
+
+Camera capture (`CameraScreen` → `WorkerViewModel.completeCapture`) now creates a `WorkerScreen.Result(assignment, inspectionId = UUID, photoPath)` (bottom navigation hidden) rendering `features/result/ResultScreen`. `WorkerUiState` holds `assessment`, `isAssessingResult`, `assessmentError`, `resultNote`, `feedbackScore`, `feedbackComment`, `isSavingResult`, and `resultSaveError`; `WorkerViewModel` actions are `updateResultNote`, `updateFeedbackScore`, `updateFeedbackComment`, `retakeScan`, and `saveResult`. Live `assessment` is `null` until the TFLite/assessment pipeline is wired, so live captures show the honest "Assessment unavailable" card while previews supply populated results.
+
+`saveResult` builds a `LocalScanRecordEntity` (inspection UUID as id, assignment/location/canal snapshot, `photoPath`, verdict fallback "Scan captured", optional severity/status/mode/detections/coverage/recommendation/action/versions, trimmed note, feedback score/comment, `createdAtMillis`, `syncState = "pending"`) and upserts it into Room via `LocalRecordStore` before calling `AssignmentRepository.saveInvestigation` best-effort. A Room failure shows a "Could not save result" alert and stays on Result. A remote failure updates the local record's `lastError` (keeping `syncState = "pending"`) and returns to Home with "Result saved on this device. Sync pending."; full success returns to Home with "Result saved.". `RecordRepository`/Records still read Firestore only until SyncWorker/Room read merging is implemented. No user-facing "synced" state is claimed by Result.
 
 ## State management
 
@@ -54,7 +60,7 @@ Android currently ships the hosted-test config from `app/google-services.json` a
 | Field | Purpose |
 |---|---|
 | `configured` | Firebase initialization succeeded |
-| `screen` | `WorkerScreen`: `Loading`, `SignIn`, `Assignments`, `Detail(assignment)`, `Scan(assignment)`, `ScanEntry`, `Records`, `Settings`, `About`, `Profile`, `ChangePassword` |
+| `screen` | `WorkerScreen`: `Loading`, `SignIn`, `Dashboard`, `Assignments`, `Detail(assignment)`, `Camera(assignment)`, `Result(assignment, inspectionId, photoPath)`, `Scan(assignment)` (compatibility), `ScanEntry`, `Records`, `RecordDetail(record)`, `Settings`, `About`, `Profile`, `ChangePassword` |
 | `assignments` | Active assignments for the signed-in worker |
 | `message` | Inline status/error copy for the current screen |
 | `showingCachedAssignments` | Assignments came from Firestore cache |
@@ -64,8 +70,11 @@ Android currently ships the hosted-test config from `app/google-services.json` a
 | `profile` | `WorkerProfile?` from `loadProfile` for the Profile screen |
 | `isLoadingProfile` / `profileError` | Loading flag and retryable error copy for profile loading |
 | `isChangingPassword` / `changePasswordError` | Loading flag and validation/Firebase error copy for the Change password screen |
+| `assessment` / `isAssessingResult` / `assessmentError` | Result screen assessment state (`AssessmentResult?`, loading flag, error copy) |
+| `resultNote` / `feedbackScore` / `feedbackComment` | Result note dialog and optional 0–10 feedback form state |
+| `isSavingResult` / `resultSaveError` | Result Save loading flag and local-save error copy (also surfaced in a `CanalGuardAlertDialog`) |
 
-Actions: `signIn`, `signOut`, `dismissAlert`, `refreshAssignments`, `openAssignment`, `backToAssignments`, `openHome`, `openScanTab`, `openRecords`, `openSettings`, `setThemeMode`, `openAbout`, `openProfile`, `retryProfile`, `openChangePassword`, `backToSettings`, `changePassword`, `startScan`, `backToDetail`, `saveInvestigation`; `restoreSession` runs internally when a stored session exists. Sign-in, sign-out, and password change set alerts on completion (including the offline sign-out warning), and `CanalGuardAlertDialog` is rendered from `state.alert`.
+Actions: `signIn`, `signOut`, `dismissAlert`, `refreshAssignments`, `openAssignment`, `backToAssignments`, `openHome`, `openScanTab`, `openRecords`, `openSettings`, `setThemeMode`, `openAbout`, `openProfile`, `retryProfile`, `openChangePassword`, `backToSettings`, `changePassword`, `startScan`, `completeCapture`, `backToDetail`, `updateResultNote`, `updateFeedbackScore`, `updateFeedbackComment`, `retakeScan`, `saveResult`, `saveInvestigation` (legacy `ScanContextScreen` flow); `restoreSession` runs internally when a stored session exists. Sign-in, sign-out, and password change set alerts on completion (including the offline sign-out warning), and `CanalGuardAlertDialog` is rendered from `state.alert`.
 
 - `setThemeMode` persists the selection through `ThemePreferences` and updates `themeMode`; sign-out leaves the persisted theme untouched.
 - `openSettings` triggers `loadProfile` for the Settings profile header when `profile` is null and `isLoadingProfile` is false. `openProfile` / `retryProfile` call `AssignmentRepository.loadProfile`; failures set `profileError` to "Could not load your profile. Try again." and keep the Profile screen with a Try again action.

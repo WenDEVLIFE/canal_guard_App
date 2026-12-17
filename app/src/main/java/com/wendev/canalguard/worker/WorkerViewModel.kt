@@ -7,16 +7,21 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+import com.wendev.canalguard.BuildConfig
 import com.wendev.canalguard.assignments.Assignment
 import com.wendev.canalguard.assignments.AssignmentRepository
 import com.wendev.canalguard.assignments.WorkerAccessException
 import com.wendev.canalguard.assignments.WorkerProfile
+import com.wendev.canalguard.features.records.LocalRecordStore
+import com.wendev.canalguard.features.records.LocalScanRecordEntity
 import com.wendev.canalguard.features.records.RecordFilter
 import com.wendev.canalguard.features.records.RecordRepository
 import com.wendev.canalguard.features.records.RecordSyncState
 import com.wendev.canalguard.features.records.ScanRecord
+import com.wendev.canalguard.features.result.AssessmentResult
 import com.wendev.canalguard.ui.theme.CanalGuardThemeMode
 import com.wendev.canalguard.ui.theme.ThemePreferences
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +41,11 @@ sealed interface WorkerScreen {
     data object ChangePassword : WorkerScreen
     data class Detail(val assignment: Assignment) : WorkerScreen
     data class Camera(val assignment: Assignment) : WorkerScreen
+    data class Result(
+        val assignment: Assignment,
+        val inspectionId: String,
+        val photoPath: String?,
+    ) : WorkerScreen
     data class Scan(val assignment: Assignment) : WorkerScreen
     data class RecordDetail(val record: ScanRecord) : WorkerScreen
 }
@@ -64,6 +74,14 @@ data class WorkerUiState(
     val showingCachedRecords: Boolean = false,
     val pendingRecordCount: Int = 0,
     val recordFilter: RecordFilter = RecordFilter(),
+    val assessment: AssessmentResult? = null,
+    val isAssessingResult: Boolean = false,
+    val assessmentError: String? = null,
+    val resultNote: String = "",
+    val feedbackScore: Int? = null,
+    val feedbackComment: String = "",
+    val isSavingResult: Boolean = false,
+    val resultSaveError: String? = null,
 )
 
 class WorkerViewModel(
@@ -71,6 +89,7 @@ class WorkerViewModel(
     private val themePreferences: ThemePreferences,
     private val repository: AssignmentRepository? = if (configured) AssignmentRepository() else null,
     private val recordRepository: RecordRepository? = if (configured) RecordRepository() else null,
+    private val localRecordStore: LocalRecordStore? = null,
 ) : ViewModel() {
 
     private val initialScreen: WorkerScreen =
@@ -210,6 +229,15 @@ class WorkerViewModel(
                     showingCachedRecords = false,
                     pendingRecordCount = 0,
                     recordFilter = RecordFilter(),
+                    lastCapturedPhotoPath = null,
+                    assessment = null,
+                    isAssessingResult = false,
+                    assessmentError = null,
+                    resultNote = "",
+                    feedbackScore = null,
+                    feedbackComment = "",
+                    isSavingResult = false,
+                    resultSaveError = null,
                     screen = WorkerScreen.SignIn,
                     profile = null,
                     profileError = null,
@@ -583,6 +611,14 @@ class WorkerViewModel(
         _uiState.update {
             it.copy(
                 screen = WorkerScreen.Camera(assignment),
+                assessment = null,
+                isAssessingResult = false,
+                assessmentError = null,
+                resultNote = "",
+                feedbackScore = null,
+                feedbackComment = "",
+                isSavingResult = false,
+                resultSaveError = null,
                 message = null,
             )
         }
@@ -592,9 +628,159 @@ class WorkerViewModel(
         _uiState.update {
             it.copy(
                 lastCapturedPhotoPath = photoPath,
-                screen = WorkerScreen.Scan(assignment),
-                message = "Photo captured. Add a note and save the investigation.",
+                assessment = null,
+                isAssessingResult = false,
+                assessmentError = null,
+                resultNote = "",
+                feedbackScore = null,
+                feedbackComment = "",
+                isSavingResult = false,
+                resultSaveError = null,
+                screen = WorkerScreen.Result(
+                    assignment = assignment,
+                    inspectionId = UUID.randomUUID().toString(),
+                    photoPath = photoPath,
+                ),
+                message = null,
             )
+        }
+    }
+
+    fun updateResultNote(note: String) {
+        _uiState.update { it.copy(resultNote = note) }
+    }
+
+    fun updateFeedbackScore(score: Int) {
+        if (score !in 0..10) return
+        _uiState.update { it.copy(feedbackScore = score) }
+    }
+
+    fun updateFeedbackComment(comment: String) {
+        _uiState.update { it.copy(feedbackComment = comment) }
+    }
+
+    fun retakeScan(assignment: Assignment) {
+        if (_uiState.value.isSavingResult) return
+        _uiState.update {
+            it.copy(
+                screen = WorkerScreen.Camera(assignment),
+                assessment = null,
+                isAssessingResult = false,
+                assessmentError = null,
+                resultNote = "",
+                feedbackScore = null,
+                feedbackComment = "",
+                isSavingResult = false,
+                resultSaveError = null,
+                message = null,
+            )
+        }
+    }
+
+    fun saveResult() {
+        val state = _uiState.value
+        if (state.isSavingResult) return
+        val current = state.screen as? WorkerScreen.Result ?: return
+        if (state.isAssessingResult || state.assessmentError != null) return
+
+        val store = localRecordStore
+        if (store == null) {
+            _uiState.update {
+                it.copy(
+                    isSavingResult = false,
+                    resultSaveError = "Could not save result. Try again.",
+                    alert = WorkerAlert(
+                        title = "Could not save result",
+                        message = "Could not save result. Try again.",
+                    ),
+                )
+            }
+            return
+        }
+
+        val assignment = current.assignment
+        val inspectionId = current.inspectionId
+        val assessment = state.assessment
+        val note = state.resultNote.trim()
+        val feedbackComment = state.feedbackComment.trim().ifBlank { null }
+        val record = LocalScanRecordEntity(
+            id = inspectionId,
+            assignmentId = assignment.id,
+            locationId = assignment.locationId,
+            canalId = assignment.location.canalId,
+            canalName = assignment.location.canalName,
+            locationName = assignment.location.name,
+            photoPath = current.photoPath,
+            verdict = assessment?.verdict?.takeIf { it.isNotBlank() } ?: "Scan captured",
+            severity = assessment?.severity?.name,
+            status = assessment?.status,
+            mode = assessment?.mode?.name,
+            detections = assessment?.detections,
+            coverage = assessment?.coverage?.toDouble(),
+            recommendation = assessment?.recommendation,
+            action = assessment?.action,
+            note = note,
+            feedbackScore = state.feedbackScore,
+            feedbackComment = feedbackComment,
+            schemaVersion = assessment?.schemaVersion,
+            modelVersion = assessment?.modelVersion,
+            appVersion = assessment?.appVersion ?: BuildConfig.VERSION_NAME,
+            createdAtMillis = System.currentTimeMillis(),
+            syncState = "pending",
+            lastError = null,
+        )
+
+        _uiState.update { it.copy(isSavingResult = true, resultSaveError = null) }
+        viewModelScope.launch {
+            try {
+                store.save(record)
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSavingResult = false,
+                        resultSaveError = "Could not save result. Try again.",
+                        alert = WorkerAlert(
+                            title = "Could not save result",
+                            message = "Could not save result. Try again.",
+                        ),
+                    )
+                }
+                return@launch
+            }
+
+            // Local Room insert succeeded; existing Firestore save is best-effort.
+            var syncError: String? = null
+            val repo = repository
+            if (repo != null) {
+                try {
+                    repo.saveInvestigation(assignment, inspectionId, note)
+                } catch (error: Exception) {
+                    syncError = error.message?.takeIf { it.isNotBlank() } ?: "Could not reach the server."
+                    runCatching { store.updateSyncState(inspectionId, "pending", syncError) }
+                }
+            } else {
+                syncError = "Not signed in to a backend."
+                runCatching { store.updateSyncState(inspectionId, "pending", syncError) }
+            }
+
+            _uiState.update {
+                it.copy(
+                    isSavingResult = false,
+                    screen = WorkerScreen.Dashboard,
+                    assessment = null,
+                    isAssessingResult = false,
+                    assessmentError = null,
+                    resultNote = "",
+                    feedbackScore = null,
+                    feedbackComment = "",
+                    resultSaveError = null,
+                    message = if (syncError == null) {
+                        "Result saved."
+                    } else {
+                        "Result saved on this device. Sync pending."
+                    },
+                )
+            }
         }
     }
 
@@ -625,8 +811,15 @@ class WorkerViewModel(
         fun factory(
             configured: Boolean,
             themePreferences: ThemePreferences,
+            localRecordStore: LocalRecordStore? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { WorkerViewModel(configured, themePreferences) }
+            initializer {
+                WorkerViewModel(
+                    configured = configured,
+                    themePreferences = themePreferences,
+                    localRecordStore = localRecordStore,
+                )
+            }
         }
     }
 }
