@@ -76,9 +76,9 @@ class ModelLifecycleTest {
         assertNull(lifecycle.activeModel.value)
         assertNull(lifecycle.lastError.value)
 
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         assertEquals(ModelLifecycleState.Ready, lifecycle.state.value)
-        assertEquals(InferenceModel.DamageWaste, lifecycle.activeModel.value)
+        assertEquals(InferenceModel.Damage, lifecycle.activeModel.value)
         assertNull(lifecycle.lastError.value)
         assertEquals(1, loader.loadCount)
         assertEquals(
@@ -91,10 +91,10 @@ class ModelLifecycleTest {
         )
 
         val handle = loader.lastInterpreter
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         assertEquals(1, loader.loadCount)
         assertFalse(handle.closed)
-        assertEquals(listOf("load(DamageWaste)"), loader.events)
+        assertEquals(listOf("load(Damage)"), loader.events)
         collector.cancel()
     }
 
@@ -107,10 +107,10 @@ class ModelLifecycleTest {
             lifecycle.state.collect { transitions += it }
         }
 
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         val damage = loader.lastInterpreter
 
-        assertTrue(lifecycle.selectModel(InferenceModel.MetalOther).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Waste).isSuccess)
         val metal = loader.lastInterpreter
 
         assertTrue(damage.closed)
@@ -119,14 +119,14 @@ class ModelLifecycleTest {
         assertEquals(1, loader.maxActiveCount)
         assertEquals(
             listOf(
-                "load(DamageWaste)",
-                "close(DamageWaste)",
-                "load(MetalOther)",
+                "load(Damage)",
+                "close(Damage)",
+                "load(Waste)",
             ),
             loader.events,
         )
         assertEquals(ModelLifecycleState.Ready, lifecycle.state.value)
-        assertEquals(InferenceModel.MetalOther, lifecycle.activeModel.value)
+        assertEquals(InferenceModel.Waste, lifecycle.activeModel.value)
         assertEquals(
             listOf(
                 ModelLifecycleState.Idle,
@@ -146,7 +146,7 @@ class ModelLifecycleTest {
     fun inFlightScan_holdsScanning_andConcurrentSwitchWaitsForScan() = runBlocking {
         val loader = FakeLoader()
         val lifecycle = ModelLifecycle(loader, Dispatchers.Unconfined)
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         val damage = loader.lastInterpreter
 
         val scanGate = CompletableDeferred<Unit>()
@@ -165,13 +165,13 @@ class ModelLifecycleTest {
 
         var switchResult: Result<Unit>? = null
         val switchJob = launch(Dispatchers.Unconfined) {
-            switchResult = lifecycle.selectModel(InferenceModel.MetalOther)
+            switchResult = lifecycle.selectModel(InferenceModel.Waste)
         }
         yield()
 
         assertNull(switchResult)
         assertEquals(ModelLifecycleState.Scanning, lifecycle.state.value)
-        assertEquals(listOf("load(DamageWaste)"), loader.events)
+        assertEquals(listOf("load(Damage)"), loader.events)
 
         scanGate.complete(Unit)
         scanJob.join()
@@ -180,14 +180,14 @@ class ModelLifecycleTest {
         assertEquals("boxes", scanResult)
         assertTrue(switchResult!!.isSuccess)
         assertEquals(ModelLifecycleState.Ready, lifecycle.state.value)
-        assertEquals(InferenceModel.MetalOther, lifecycle.activeModel.value)
+        assertEquals(InferenceModel.Waste, lifecycle.activeModel.value)
         assertTrue(damage.closed)
         assertEquals(1, loader.maxActiveCount)
         assertEquals(
             listOf(
-                "load(DamageWaste)",
-                "close(DamageWaste)",
-                "load(MetalOther)",
+                "load(Damage)",
+                "close(Damage)",
+                "load(Waste)",
             ),
             loader.events,
         )
@@ -199,21 +199,21 @@ class ModelLifecycleTest {
         val lifecycle = ModelLifecycle(loader, Dispatchers.Unconfined)
         loader.failNextLoad = IllegalStateException("missing model asset")
 
-        val result = lifecycle.selectModel(InferenceModel.DamageWaste)
+        val result = lifecycle.selectModel(InferenceModel.Damage)
 
         assertTrue(result.isFailure)
         val failure = result.exceptionOrNull()
         assertTrue(failure is ModelLifecycleException)
-        assertEquals("Failed to load DamageWaste.", failure!!.message)
+        assertEquals("Failed to load Damage.", failure!!.message)
         assertTrue(failure.cause is IllegalStateException)
         assertEquals(ModelLifecycleState.Error, lifecycle.state.value)
         assertEquals("missing model asset", lifecycle.lastError.value)
         assertNull(lifecycle.activeModel.value)
         assertEquals(0, loader.activeCount)
 
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         assertEquals(ModelLifecycleState.Ready, lifecycle.state.value)
-        assertEquals(InferenceModel.DamageWaste, lifecycle.activeModel.value)
+        assertEquals(InferenceModel.Damage, lifecycle.activeModel.value)
         assertNull(lifecycle.lastError.value)
         assertEquals(2, loader.loadCount)
     }
@@ -224,7 +224,7 @@ class ModelLifecycleTest {
         val lifecycle = ModelLifecycle(loader, Dispatchers.Unconfined)
         loader.failNextLoad = IllegalStateException()
 
-        val result = lifecycle.selectModel(InferenceModel.MetalOther)
+        val result = lifecycle.selectModel(InferenceModel.Waste)
 
         assertTrue(result.isFailure)
         assertEquals(ModelLifecycleState.Error, lifecycle.state.value)
@@ -235,7 +235,7 @@ class ModelLifecycleTest {
     fun scanFailure_releasesInterpreterSetsError_andRethrows() = runBlocking {
         val loader = FakeLoader()
         val lifecycle = ModelLifecycle(loader, Dispatchers.Unconfined)
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         val handle = loader.lastInterpreter
         val scanError = IllegalStateException("decode failed")
 
@@ -263,9 +263,9 @@ class ModelLifecycleTest {
         assertNotNull(notReady!!.message)
         assertTrue(notReady.message!!.contains("No model is ready."))
 
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         assertEquals(ModelLifecycleState.Ready, lifecycle.state.value)
-        assertEquals(InferenceModel.DamageWaste, lifecycle.activeModel.value)
+        assertEquals(InferenceModel.Damage, lifecycle.activeModel.value)
         assertNull(lifecycle.lastError.value)
         assertEquals(2, loader.loadCount)
         assertEquals("ok", lifecycle.scan { "ok" })
@@ -295,7 +295,7 @@ class ModelLifecycleTest {
         val collector = launch(Dispatchers.Unconfined) {
             lifecycle.state.collect { transitions += it }
         }
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         val handle = loader.lastInterpreter
 
         repeat(3) {
@@ -331,7 +331,7 @@ class ModelLifecycleTest {
     fun scanCancellation_restoresReadyAndKeepsInterpreterResident() = runBlocking {
         val loader = FakeLoader()
         val lifecycle = ModelLifecycle(loader, Dispatchers.Unconfined)
-        assertTrue(lifecycle.selectModel(InferenceModel.DamageWaste).isSuccess)
+        assertTrue(lifecycle.selectModel(InferenceModel.Damage).isSuccess)
         val handle = loader.lastInterpreter
         val gate = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
@@ -349,7 +349,7 @@ class ModelLifecycleTest {
         scanJob.join()
 
         assertEquals(ModelLifecycleState.Ready, lifecycle.state.value)
-        assertEquals(InferenceModel.DamageWaste, lifecycle.activeModel.value)
+        assertEquals(InferenceModel.Damage, lifecycle.activeModel.value)
         assertFalse(handle.closed)
         assertEquals(1, loader.activeCount)
         assertEquals(1, loader.loadCount)

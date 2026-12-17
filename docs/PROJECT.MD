@@ -152,8 +152,17 @@ Loading is abstracted behind `ModelInterpreterLoader`/`ModelInterpreter`, so the
 machine is unit-tested without assets in
 `app/src/test/java/com/wendev/canalguard/inference/ModelLifecycleTest.kt` (9 tests). LiteRT
 2.3.0 (`com.google.ai.edge.litert:litert`) is added to the version catalogue and app
-dependencies; real LiteRT `Interpreter` binding and model asset loading remain for the
-preprocessing/inference tasks.
+dependencies. The real LiteRT binding and asset contract are now implemented:
+`inference/ModelAssets.kt` defines `InferenceModel { Damage, Waste }`,
+`ModelPrecision { DynamicInt8, Float32 }`, and the asset filename mapping (default
+`DynamicInt8` → `app/src/main/assets/damage_dynamic_int8.tflite` /
+`waste_dynamic_int8.tflite`; float32 dev variants optional). `inference/LiteRTModelLoader.kt`
+reads the asset bytes on `Dispatchers.IO` into a direct native-order `ByteBuffer` and
+creates a single-threaded `org.tensorflow.lite.Interpreter` (`setNumThreads(1)`) wrapped
+in `LiteRTModelInterpreter`, keeping no cache so `ModelLifecycle` still owns the single
+resident interpreter. Preprocessing/letterbox, real inference decoding, NMS, and
+assessment rules remain pending; tensor shapes of the bundled assets still need
+verification.
 
 ## 9. External dependencies
 

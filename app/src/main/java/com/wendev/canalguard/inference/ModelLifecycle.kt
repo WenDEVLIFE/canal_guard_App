@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Detector models selectable by the worker. */
-enum class InferenceModel { DamageWaste, MetalOther }
+enum class InferenceModel { Damage, Waste }
 
 /** Lifecycle states: idle -> loading -> ready -> scanning -> stopping -> idle, plus error. */
 enum class ModelLifecycleState { Idle, Loading, Ready, Scanning, Stopping, Error }
