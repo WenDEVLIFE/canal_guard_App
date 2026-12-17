@@ -13,6 +13,8 @@ import com.wendev.canalguard.assignments.AssignmentRepository
 import com.wendev.canalguard.assignments.WorkerAccessException
 import com.wendev.canalguard.assignments.WorkerProfile
 import com.wendev.canalguard.features.records.AssignmentCacheStore
+import com.wendev.canalguard.features.records.LocalPhotoStorageException
+import com.wendev.canalguard.features.records.LocalPhotoStore
 import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.features.records.LocalScanRecordEntity
 import com.wendev.canalguard.features.records.RecordFilter
@@ -22,6 +24,7 @@ import com.wendev.canalguard.features.records.ScanRecord
 import com.wendev.canalguard.features.result.AssessmentResult
 import com.wendev.canalguard.ui.theme.CanalGuardThemeMode
 import com.wendev.canalguard.ui.theme.ThemePreferences
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +51,10 @@ sealed interface WorkerScreen {
         val photoPath: String?,
     ) : WorkerScreen
     data class Scan(val assignment: Assignment) : WorkerScreen
-    data class RecordDetail(val record: ScanRecord) : WorkerScreen
+    data class RecordDetail(
+        val record: ScanRecord,
+        val photoDeleted: Boolean = false,
+    ) : WorkerScreen
 }
 
 data class WorkerAlert(val title: String, val message: String)
@@ -93,6 +99,7 @@ class WorkerViewModel(
         if (configured) AssignmentRepository(assignmentCache = assignmentCacheStore) else null,
     private val recordRepository: RecordRepository? = if (configured) RecordRepository() else null,
     private val localRecordStore: LocalRecordStore? = null,
+    private val localPhotoStore: LocalPhotoStore? = null,
 ) : ViewModel() {
 
     private val initialScreen: WorkerScreen =
@@ -434,6 +441,56 @@ class WorkerViewModel(
                 message = null,
             )
         }
+        val store = localRecordStore ?: return
+        viewModelScope.launch {
+            val local = runCatching { store.record(record.id) }.getOrNull() ?: return@launch
+            val localPhotoPath = local.photoPath?.takeIf { it.isNotBlank() } ?: return@launch
+            _uiState.update { state ->
+                val screen = state.screen as? WorkerScreen.RecordDetail ?: return@update state
+                if (screen.record.id != record.id) return@update state
+                state.copy(
+                    screen = screen.copy(
+                        record = screen.record.copy(
+                            photoPath = localPhotoPath,
+                            hasPhoto = true,
+                        ),
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Deletes the local photo file and clears the Room `photoPath` while keeping the scan
+     * record row (sync state, feedback, assessment) and any remote Firestore record intact.
+     */
+    fun deleteRecordPhoto(recordId: String) {
+        viewModelScope.launch {
+            val store = localRecordStore
+            val local = runCatching { store?.record(recordId) }.getOrNull()
+            val photoPath = local?.photoPath
+            if (!photoPath.isNullOrBlank()) {
+                runCatching { localPhotoStore?.deleteStoredPhoto(photoPath) }
+            }
+            if (local != null) {
+                runCatching { store?.clearPhotoPath(recordId) }
+            }
+            _uiState.update { state ->
+                val screen = state.screen as? WorkerScreen.RecordDetail
+                val message = "Photo deleted from this device. The scan record is still saved."
+                if (screen != null && screen.record.id == recordId) {
+                    state.copy(
+                        screen = screen.copy(
+                            record = screen.record.copy(photoPath = null),
+                            photoDeleted = true,
+                        ),
+                        message = message,
+                    )
+                } else {
+                    state.copy(message = message)
+                }
+            }
+        }
     }
 
     fun backToRecords() {
@@ -666,7 +723,9 @@ class WorkerViewModel(
     }
 
     fun retakeScan(assignment: Assignment) {
-        if (_uiState.value.isSavingResult) return
+        val state = _uiState.value
+        if (state.isSavingResult) return
+        val pendingPhotoPath = (state.screen as? WorkerScreen.Result)?.photoPath
         _uiState.update {
             it.copy(
                 screen = WorkerScreen.Camera(assignment),
@@ -680,6 +739,11 @@ class WorkerViewModel(
                 resultSaveError = null,
                 message = null,
             )
+        }
+        if (pendingPhotoPath != null) {
+            viewModelScope.launch {
+                runCatching { localPhotoStore?.discardPendingCapture(pendingPhotoPath) }
+            }
         }
     }
 
@@ -738,19 +802,36 @@ class WorkerViewModel(
 
         _uiState.update { it.copy(isSavingResult = true, resultSaveError = null) }
         viewModelScope.launch {
-            try {
-                store.save(record)
-            } catch (_: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isSavingResult = false,
-                        resultSaveError = "Could not save result. Try again.",
-                        alert = WorkerAlert(
-                            title = "Could not save result",
-                            message = "Could not save result. Try again.",
-                        ),
-                    )
+            var finalRecord = record
+            if (record.photoPath != null) {
+                val photoStore = localPhotoStore
+                if (photoStore != null) {
+                    try {
+                        val storedUri = photoStore.storeCapturedPhoto(record.photoPath, record.id)
+                        finalRecord = record.copy(photoPath = storedUri)
+                    } catch (error: LocalPhotoStorageException) {
+                        failResultSave(
+                            error.message?.takeIf { it.isNotBlank() }
+                                ?: "Not enough storage — free some space, then save.",
+                        )
+                        return@launch
+                    } catch (error: IOException) {
+                        failResultSave(
+                            error.message?.takeIf { it.isNotBlank() }
+                                ?: "Not enough storage — free some space, then save.",
+                        )
+                        return@launch
+                    }
                 }
+            }
+
+            try {
+                store.save(finalRecord)
+            } catch (_: Exception) {
+                if (finalRecord.photoPath != record.photoPath) {
+                    runCatching { localPhotoStore?.deleteStoredPhoto(finalRecord.photoPath) }
+                }
+                failResultSave("Could not save result. Try again.")
                 return@launch
             }
 
@@ -793,6 +874,19 @@ class WorkerViewModel(
         }
     }
 
+    private fun failResultSave(message: String) {
+        _uiState.update {
+            it.copy(
+                isSavingResult = false,
+                resultSaveError = message,
+                alert = WorkerAlert(
+                    title = "Could not save result",
+                    message = message,
+                ),
+            )
+        }
+    }
+
     fun backToDetail(assignment: Assignment) {
         _uiState.update { it.copy(screen = WorkerScreen.Detail(assignment)) }
     }
@@ -822,6 +916,7 @@ class WorkerViewModel(
             themePreferences: ThemePreferences,
             localRecordStore: LocalRecordStore? = null,
             assignmentCacheStore: AssignmentCacheStore? = null,
+            localPhotoStore: LocalPhotoStore? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 WorkerViewModel(
@@ -829,6 +924,7 @@ class WorkerViewModel(
                     themePreferences = themePreferences,
                     localRecordStore = localRecordStore,
                     assignmentCacheStore = assignmentCacheStore,
+                    localPhotoStore = localPhotoStore,
                 )
             }
         }

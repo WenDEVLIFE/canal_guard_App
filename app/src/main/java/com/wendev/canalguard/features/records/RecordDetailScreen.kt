@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +41,7 @@ import com.wendev.canalguard.ui.components.CanalGuardSectionText
 import com.wendev.canalguard.ui.components.CanalGuardSeverityChip
 import com.wendev.canalguard.ui.components.CanalGuardSyncPill
 import com.wendev.canalguard.ui.components.CanalGuardTitleText
+import com.wendev.canalguard.ui.components.CanalGuardTextButton
 import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
 import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.previews.PreviewSurface
@@ -46,7 +52,6 @@ import com.wendev.canalguard.ui.theme.canalGuardColors
 import io.github.wolfeleo2.solaricons.SolarIcons
 import io.github.wolfeleo2.solaricons.core.SolarIcon
 import io.github.wolfeleo2.solaricons.linear.Camera
-import java.io.File
 import kotlin.math.roundToInt
 
 @Composable
@@ -54,8 +59,11 @@ public fun RecordDetailScreen(
     record: ScanRecord,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onDeletePhoto: (() -> Unit)? = null,
+    photoDeleted: Boolean = false,
 ) {
     val colors = MaterialTheme.canalGuardColors
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         CanalGuardTopAppBar(
             title = "Record",
@@ -87,7 +95,19 @@ public fun RecordDetailScreen(
                 }
             }
 
-            RecordPhotoArea(record = record)
+            Column(verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xs)) {
+                RecordPhotoArea(
+                    record = record,
+                    photoDeleted = photoDeleted,
+                )
+                if (!photoDeleted && record.photoPath != null && onDeletePhoto != null) {
+                    CanalGuardTextButton(
+                        text = "Delete photo from this device",
+                        color = colors.severe,
+                        onClick = { showDeleteConfirm = true },
+                    )
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xs)) {
                 CanalGuardTitleText(
@@ -194,22 +214,70 @@ public fun RecordDetailScreen(
             }
         }
     }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = {
+                CanalGuardSectionText(
+                    text = "Delete photo?",
+                    color = colors.ink,
+                )
+            },
+            text = {
+                CanalGuardBodyText(
+                    text = "The photo will be removed from this phone. The scan record stays saved.",
+                    color = colors.ink,
+                )
+            },
+            confirmButton = {
+                CanalGuardTextButton(
+                    text = "Delete photo",
+                    color = colors.severe,
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeletePhoto?.invoke()
+                    },
+                )
+            },
+            dismissButton = {
+                CanalGuardTextButton(
+                    text = "Cancel",
+                    onClick = { showDeleteConfirm = false },
+                )
+            },
+            shape = RoundedCornerShape(CanalGuardRadii.sheet),
+            containerColor = colors.surface,
+            titleContentColor = colors.ink,
+            textContentColor = colors.ink,
+            tonalElevation = 0.dp,
+        )
+    }
 }
 
 @Composable
 private fun RecordPhotoArea(
     record: ScanRecord,
+    photoDeleted: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.canalGuardColors
     val shape = RoundedCornerShape(CanalGuardRadii.sheet)
     val photoPath = record.photoPath
-    val bitmap = remember(photoPath) {
-        photoPath?.let { path ->
-            runCatching {
-                val file = File(path)
-                if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-            }.getOrNull()
+    val bitmap = remember(photoPath, photoDeleted) {
+        if (photoDeleted) {
+            null
+        } else {
+            photoPath?.let { path ->
+                runCatching {
+                    val file = resolveLocalPhotoFile(path)
+                    if (file != null && file.exists()) {
+                        BitmapFactory.decodeFile(file.absolutePath)
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+            }
         }
     }
     Box(
@@ -222,6 +290,10 @@ private fun RecordPhotoArea(
         contentAlignment = Alignment.Center,
     ) {
         when {
+            photoDeleted -> RecordPhotoPlaceholder(
+                message = "Photo removed from this device.",
+                supporting = "The scan record is still saved.",
+            )
             bitmap != null -> Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = "Captured photo",
@@ -230,7 +302,7 @@ private fun RecordPhotoArea(
             )
             photoPath != null -> RecordPhotoPlaceholder(
                 message = "Photo removed from this device.",
-                supporting = "The record and its assessment are kept.",
+                supporting = "The scan record is still saved.",
             )
             record.hasPhoto -> RecordPhotoPlaceholder(
                 message = "Photo is not available on this device.",
@@ -344,6 +416,22 @@ private fun RecordDetailScreenNoTargetPreview() {
                 syncState = RecordSyncState.Synced,
             ),
             onBack = {},
+        )
+    }
+}
+
+@Preview(name = "Record detail – local photo action", showBackground = true, widthDp = 360, heightDp = 960)
+@Composable
+private fun RecordDetailScreenLocalPhotoActionPreview() {
+    PreviewSurface {
+        RecordDetailScreen(
+            record = previewScanRecord(
+                id = "insp-011",
+                photoPath = "file:///nonexistent/canalguard.jpg",
+                syncState = RecordSyncState.Synced,
+            ),
+            onBack = {},
+            onDeletePhoto = {},
         )
     }
 }

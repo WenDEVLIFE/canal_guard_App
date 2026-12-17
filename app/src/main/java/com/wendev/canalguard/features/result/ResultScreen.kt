@@ -42,6 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.assignments.Assignment
+import com.wendev.canalguard.features.records.resolveLocalPhotoFile
 import com.wendev.canalguard.ui.components.CanalGuardBodyText
 import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardFilterChip
@@ -67,7 +68,6 @@ import io.github.wolfeleo2.solaricons.SolarIcons
 import io.github.wolfeleo2.solaricons.core.SolarIcon
 import io.github.wolfeleo2.solaricons.linear.Camera
 import io.github.wolfeleo2.solaricons.linear.DocumentText
-import java.io.File
 import kotlin.math.roundToInt
 
 /**
@@ -267,7 +267,7 @@ private fun ResultPhotoArea(
 }
 
 private fun decodeSampledBitmap(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
-    val file = File(path)
+    val file = resolveLocalPhotoFile(path) ?: return null
     if (!file.exists()) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)

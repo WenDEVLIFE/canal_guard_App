@@ -173,7 +173,8 @@ captured JPEGs are written temporarily to `cacheDir` before the scan context scr
 `features/result/ResultScreen.kt` renders `WorkerScreen.Result` behind a "Result" top app bar whose
 back arrow returns to the camera for a retake. The root `BoxWithConstraints` sizes the photo
 area to 45% of the available viewport height: a full-width 16dp-radius (`CanalGuardRadii.sheet`)
-`surface` box with a 1dp `line` border. It decodes `photoPath` with a downsampled
+`surface` box with a 1dp `line` border. It decodes `photoPath` (resolved through
+`resolveLocalPhotoFile`, accepting both `file://` URIs stored in Room and raw paths) with a downsampled
 `BitmapFactory` call and displays the image with `ContentScale.Crop` and content description
 "Captured photo"; a missing path, missing file, or decode failure falls back to a neutral
 placeholder ("No photo captured." / "Photo preview unavailable on this device.") with no crash.
@@ -216,13 +217,16 @@ The scrollable body (16dp padding, 16dp spacing between blocks) then shows, in o
   is optional and never blocks Save.
 
 A sticky bottom Save area (16dp padding) holds the 56dp primary "Save" button, disabled while
-saving, while assessing, or after an assessment error. Save first upserts a
-`LocalScanRecordEntity` into the Room database `canalguard.db` (`scan_records`) with
-`syncState = "pending"`, then calls the existing `AssignmentRepository.saveInvestigation`
-best-effort. If the local insert fails the worker stays on Result with a "Could not save
-result" alert; if only the remote call fails the local record keeps its pending state and
-`lastError`, and the app returns to Home with "Result saved on this device. Sync pending."
-Otherwise it returns to Home with "Result saved.".
+saving, while assessing, or after an assessment error. Save first copies the captured JPEG from
+`cacheDir` into app-private `filesDir/photos/<inspectionId>.jpg` via `LocalPhotoStore`
+(setting `photoPath` to its `file://` URI; the photo stays local only and is never uploaded),
+then upserts a `LocalScanRecordEntity` into the Room database `canalguard.db` (`scan_records`)
+with `syncState = "pending"`, then calls the existing `AssignmentRepository.saveInvestigation`
+best-effort. If photo storage fails the worker stays on Result with a "Not enough storage —
+free some space, then save." alert; if the local insert fails the worker stays on Result with a
+"Could not save result" alert (and any newly copied photo is deleted); if only the remote call
+fails the local record keeps its pending state and `lastError`, and the app returns to Home with
+"Result saved on this device. Sync pending." Otherwise it returns to Home with "Result saved.".
 
 Detection-box overlays are not drawn yet because the TFLite inference/assessment pipeline is
 still pending: live captures currently reach Result with `assessment == null` and show the
@@ -267,10 +271,23 @@ in a compact row directly under the app bar because the 48dp trailing slot is to
 text (and "Not yet on the server." accompanies Pending). The scrollable 16dp-padded body shows:
 
 - **Local photo area** at 4:3 (16dp radius, `surface` fill, 1dp `line` border) — decoded from
-  `photoPath` when present; otherwise a neutral placeholder with the Camera glyph and copy
-  "No photo on this device." / "Photos stay on this phone.", "Photo is not available on this
-  device." when `has_photo` is set without a local path, or "Photo removed from this device."
-  when the local file is gone.
+  `photoPath` via `resolveLocalPhotoFile` (accepts the `file://` URI stored in Room and raw
+  paths; `WorkerViewModel.openRecord` overlays the local Room `photoPath` onto synced
+  Firestore-only records so the private photo still displays). Neutral placeholder with the
+  Camera glyph and copy, in priority order: `photoDeleted` or a present `photoPath` whose file
+  is missing/undecodable → "Photo removed from this device." / "The scan record is still
+  saved."; `hasPhoto` set without a local path → "Photo is not available on this device." /
+  "Photos stay on this phone."; otherwise "No photo on this device." / "Photos stay on this
+  phone."
+- **Delete photo action** — when `!photoDeleted` and a local `photoPath` is present and the
+  parent supplies `onDeletePhoto`, a severe `CanalGuardTextButton` "Delete photo from this
+  device" sits 8dp below the photo area. Tapping opens a "Delete photo?" `AlertDialog` (16dp
+  sheet radius, `surface` container): "The photo will be removed from this phone. The scan
+  record stays saved." with severe "Delete photo" and "Cancel" text buttons. Confirming calls
+  `WorkerViewModel.deleteRecordPhoto`, deletes only files inside app-private `filesDir/photos`,
+  clears `scan_records.photoPath` via `LocalRecordStore.clearPhotoPath` while keeping the
+  record row, sync state, feedback, assessment, note, and remote Firestore record, and shows
+  the `photoDeleted` placeholder.
 - **Verdict** (`title` 24/600): "No target defect visible in this photo." /
   "No damage detected in this photo." / "No waste detected in this photo." for `NO_*` statuses,
   "Visible condition recorded" when severity exists without a status, else "Assessment not
@@ -285,8 +302,10 @@ text (and "Not yet on the server." accompanies Pending). The scrollable 16dp-pad
   Model version, App version, Record ID, and severe "Last error: …" when sync failed.
 
 `features/records/RecordRepository.kt` maps Firestore `inspections` (nested `assessment` with
-top-level fallbacks) into `ScanRecord`; `photoPath` stays null until Local Photo Storage is
-wired, and the screen handles placeholder/missing-photo states.
+top-level fallbacks) into `ScanRecord`; Firestore rows carry no photo path, so `openRecord`
+looks up the matching local Room row and overlays its `photoPath` URI when present. Photos
+stay in app-private `filesDir/photos` and `RecordSyncWorker`/`syncLocalRecord` only send the
+`has_photo` boolean, never the URI, path, or bytes.
 
 ### 4.7 Settings
 
@@ -336,9 +355,9 @@ No worker-facing accuracy numbers; model file names only.
 | Sign in | button shows spinner, label hidden, still 56dp | — | banner: "Connect once to sign in" | field-level message, plus "Check your connection" for network codes |
 | Home | "Loading profile…" / "Fetching your profile…" hero placeholders, assignment metrics still shown | centered EmptyState "No assignments yet" / "Your supervisor will assign work. Refresh when connected." with Refresh under Assigned work | pill `Offline · cached` in status row; message "Showing cached assignments. Reconnect to refresh." | status message in `inkMuted`; e.g. "Could not load assignments. Try again." or "Signed in, but assignments could not load. Try Refresh." |
 | Camera | shutter disabled, `line` ring | — | identical to online; no network banner in camera | permission denied: full-screen explanation + "Open settings" |
-| Result | "Assessing…" card with spinner replaces verdict/metrics while `isAssessingResult`; Save disabled | no assessment yet → neutral "Assessment unavailable" card (Save still allowed); status `NO_*` → neutral sentence, chip hidden | save still allowed: local Room record saved as `pending`, then best-effort Firestore save ("Result saved on this device. Sync pending." when remote fails) | "Scan did not complete — retake" in `severe` + "Retake photo" secondary action; Save disabled; local save failure shows a "Could not save result" alert and stays on Result |
+| Result | "Assessing…" card with spinner replaces verdict/metrics while `isAssessingResult`; Save disabled | no assessment yet → neutral "Assessment unavailable" card (Save still allowed); status `NO_*` → neutral sentence, chip hidden | save still allowed: local photo copied to private storage + Room record saved as `pending`, then best-effort Firestore save ("Result saved on this device. Sync pending." when remote fails) | "Scan did not complete — retake" in `severe` + "Retake photo" secondary action; Save disabled; photo storage failure shows a "Not enough storage — free some space, then save." alert and local save failure shows a "Could not save result" alert, both staying on Result |
 | Records | centered spinner + "Loading records…" (small "Refreshing records…" row when rows already exist) | centered EmptyState "No scans yet" / "Your saved scans will appear here. Start with Scan canal." with "Scan canal" action; filtered-empty shows "No matching scans" + "Clear filters" | status pill "Offline · N pending" / "N pending"; every row shows its own sync state | centered "Could not load records. Try again." + "Try again" when empty; message above rows when cached; failed rows stay visible as `Failed` and detail shows `Last error` |
-| Record detail | — (photo decode is synchronous; placeholder shows until a bitmap is available) | — | `Pending` pill + "Not yet on the server." | "Photo removed from this device." when the JPEG is gone; severe `Last error` in `meta` when sync failed |
+| Record detail | — (photo decode is synchronous; placeholder shows until a bitmap is available) | "No photo on this device." / "Photos stay on this phone."; unavailable copy when only `has_photo` is known | `Pending` pill + "Not yet on the server." | "Photo removed from this device." / "The scan record is still saved." when the JPEG is gone or deleted (`photoDeleted`); severe "Delete photo from this device" confirmation action when a local photo URI exists; severe `Last error` in `meta` when sync failed |
 
 Empty and offline are different states; never render one as the other. No screen ever
 shows "0 results" for an error.

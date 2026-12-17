@@ -24,6 +24,7 @@ import com.wendev.canalguard.assignments.AssignmentListScreen
 import com.wendev.canalguard.features.auth.SignInScreen
 import com.wendev.canalguard.features.dashboard.WorkerDashboardScreen
 import com.wendev.canalguard.features.records.AssignmentCacheStore
+import com.wendev.canalguard.features.records.LocalPhotoStore
 import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.features.records.RecordDetailScreen
 import com.wendev.canalguard.features.records.RecordsScreen
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
         val themePreferences = ThemePreferences(applicationContext)
         val localRecordStore = LocalRecordStore(applicationContext)
         val assignmentCacheStore = AssignmentCacheStore(applicationContext)
+        val localPhotoStore = LocalPhotoStore(applicationContext)
         setContent {
             val factory = remember(configured) {
                 WorkerViewModel.factory(
@@ -62,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     themePreferences,
                     localRecordStore,
                     assignmentCacheStore,
+                    localPhotoStore,
                 )
             }
             val viewModel: WorkerViewModel = viewModel(factory = factory)
@@ -182,6 +185,8 @@ private fun WorkerApp(viewModel: WorkerViewModel) {
                     record = current.record,
                     onBack = viewModel::backToRecords,
                     modifier = Modifier.padding(padding),
+                    onDeletePhoto = { viewModel.deleteRecordPhoto(current.record.id) },
+                    photoDeleted = current.photoDeleted,
                 )
                 WorkerScreen.Settings -> SettingsScreen(
                     profile = state.profile,

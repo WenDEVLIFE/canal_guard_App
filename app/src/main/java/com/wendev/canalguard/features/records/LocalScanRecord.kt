@@ -66,6 +66,9 @@ interface LocalScanRecordDao {
 
     @Query("UPDATE scan_records SET syncState = :state, lastError = :lastError WHERE id = :id")
     suspend fun updateSyncState(id: String, state: String, lastError: String?)
+
+    @Query("UPDATE scan_records SET photoPath = NULL WHERE id = :id")
+    suspend fun clearPhotoPath(id: String)
 }
 
 /**
@@ -183,6 +186,14 @@ class LocalRecordStore(context: Context) {
 
     suspend fun updateSyncState(id: String, state: String, lastError: String?) {
         dao.updateSyncState(id, state, lastError)
+    }
+
+    /**
+     * Clears only the local photo URI for [id]; the record row and all other fields
+     * (sync state, feedback, assessment, note) stay intact.
+     */
+    suspend fun clearPhotoPath(id: String) {
+        dao.clearPhotoPath(id)
     }
 
     /** Schedules the background queue that drains pending local records when network is available. */
