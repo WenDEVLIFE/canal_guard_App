@@ -59,7 +59,7 @@ app/src/main/java/com/wendev/canalguard/
 
 **Repository/DI refactor (2026-12-18)**: `di/AppContainer` is the composition root: it initializes Firebase, builds `ThemePreferences`, `AssignmentCacheStore`, `LocalRecordStore`, `LocalPhotoStore`, and constructs the repositories once. `AssignmentRepository` owns assignments, profile, auth/session, password change, and inspection writes; `RecordRepository` owns all local scan-record and photo access (`loadRecords`, `overlayLocalPhoto`, `deleteLocalPhoto`, `discardPendingCapture`, `pendingRecords`, `updateSyncState`, `requestSync`, local-first `saveResult`); `SettingsRepository` wraps `ThemePreferences`. ViewModels, composables, `MainActivity`, and `RecordSyncWorker` never call Room DAOs/stores, `ThemePreferences`, or Firestore directly (only `RecordSyncWorker` keeps the `FirebaseAuth.currentUser` check). Each screen route (other than the inline `Loading` spinner) has its own ViewModel class created in a route-scoped `ViewModelStoreOwner` in `MainActivity` and receives an `AppNavigator` implemented by `AppViewModel`. Route scoping clears screen state on navigation/re-entry (e.g. Records reloads and resets its filter). Behavior adjustments: generic session-restore failures now land on `SignIn("Could not restore your session. Sign in again.")` after the repository signs out instead of falling back to Dashboard; sign-in assignment-load failures use Dashboard's own "Could not load assignments. Try again." message; the "Photo deleted from this device…" message is no longer emitted because `RecordDetailScreen` never displayed it.
 
-Planned modules (not yet implemented): `capture/` (CameraX), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue). The `inference/` package now implements the model lifecycle state machine, LiteRT loader/asset contract, verified tensor shapes (`DetectorTensorContract.kt`), and pure-Kotlin preprocessing/letterbox (`ColorConverter.kt`, `Letterbox.kt`, `ImagePreprocessor.kt`); detection decoding and NMS remain pending.
+Planned modules (not yet implemented): `capture/` (CameraX), `assessment/` (Kotlin port of `src/assessment/condition_assessment.py`), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue). The `inference/` package now implements the model lifecycle state machine, LiteRT loader/asset contract, verified tensor shapes (`DetectorTensorContract.kt`), pure-Kotlin preprocessing/letterbox (`ColorConverter.kt`, `Letterbox.kt`, `ImagePreprocessor.kt`), and detection decoding/NMS/inference (`Detection.kt`, `DetectionDecoder.kt`, `Nms.kt`, `DetectorInference.kt`); assessment rules remain pending.
 
 `assessment/` is a port, not a rewrite of the rules. Status, severity, action and
 recommendation text must match the Python engine verbatim, because the contract in
@@ -75,6 +75,7 @@ CameraX still ──> Bitmap ──> letterbox 640×640 (grey 114, BGR→RGB, /2
                                   │  (1,6,8400) damage | (1,5,8400) waste
                                   ▼
                      decode cx,cy,w,h in px ──> NMS IoU 0.7 ──> boxes in photo space
+                     (DetectionDecoder)          (Nms)
                                   │
                                   ▼
                   assessment rules ──> Record (UUID v4 at capture)
@@ -89,6 +90,13 @@ CameraX still ──> Bitmap ──> letterbox 640×640 (grey 114, BGR→RGB, /2
 What syncs: the fields in `docs/INSPECTION_RECORD.md` §2, minus local-only fields
 (§7). What never syncs: the JPEG, the local URI, raw boxes, and GPS unless the worker
 granted location for that scan.
+
+Detection decoding and NMS are implemented in `inference/DetectorInference.kt`
+(`detect`), `inference/DetectionDecoder.kt`, and `inference/Nms.kt`: one
+`runInference` per photo, channel-major `(cx, cy, w, h)` + class scores decoded from
+letterboxed space to clamped source-photo pixels with strict `confidence > threshold`
+(default `0.25f`), then greedy per-class NMS at IoU `0.7` (`iou > 0.7` suppressed).
+Assessment rules remain pending.
 
 ## 6. Auth model
 
@@ -168,7 +176,13 @@ resident interpreter. Tensor shapes are verified in `inference/DetectorTensorCon
 (input `(1, 640, 640, 3)`; outputs `(1, 6, 8400)` Damage / `(1, 5, 8400)` Waste), and
 preprocessing/letterbox is implemented in `inference/ColorConverter.kt`,
 `inference/Letterbox.kt`, and `inference/ImagePreprocessor.kt` (pure-Kotlin transforms
-plus a `Bitmap.getPixels` adapter). Real inference decoding, NMS, and assessment rules
+plus a `Bitmap.getPixels` adapter). Detection inference is implemented too:
+`DetectorInference` selects or reuses the resident model through `ModelLifecycle` and
+runs one `DetectorModelInterpreter.runInference` per photo (`LiteRTModelInterpreter`
+uses reusable direct native-order buffers with `setNumThreads(1)`); `DetectionDecoder`
+decodes channel-major `(cx, cy, w, h)` and per-class scores into clamped source-photo
+`Detection`s with strict `confidence > threshold` filtering (default `0.25f`); `Nms`
+applies greedy per-class suppression at IoU `0.7` (`iou > 0.7`). Assessment rules
 remain pending.
 
 ## 9. External dependencies

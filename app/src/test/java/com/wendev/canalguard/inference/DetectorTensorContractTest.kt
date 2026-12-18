@@ -45,6 +45,28 @@ class DetectorTensorContractTest {
     }
 
     @Test
+    fun outputElementCount_matchesShapeProduct() {
+        assertEquals(
+            6 * 8400,
+            DetectorTensorContract.outputElementCount(InferenceModel.Damage),
+        )
+        assertEquals(
+            5 * 8400,
+            DetectorTensorContract.outputElementCount(InferenceModel.Waste),
+        )
+        assertEquals(
+            DetectorTensorContract.outputShape(InferenceModel.Damage)
+                .fold(1) { product, dimension -> product * dimension },
+            DetectorTensorContract.outputElementCount(InferenceModel.Damage),
+        )
+        assertEquals(
+            DetectorTensorContract.outputShape(InferenceModel.Waste)
+                .fold(1) { product, dimension -> product * dimension },
+            DetectorTensorContract.outputElementCount(InferenceModel.Waste),
+        )
+    }
+
+    @Test
     fun anchorsConstant_matchesVerifiedOutputShape() {
         assertEquals(8400, DetectorTensorContract.ANCHORS)
         assertEquals(

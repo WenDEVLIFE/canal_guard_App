@@ -25,4 +25,8 @@ object DetectorTensorContract {
     /** Detector output shape `[1, channels, anchors]`; channels depend on [model]. */
     fun outputShape(model: InferenceModel): IntArray =
         intArrayOf(1, outputChannels(model), ANCHORS)
+
+    /** Flat number of float elements in the detector output tensor for [model]. */
+    fun outputElementCount(model: InferenceModel): Int =
+        outputChannels(model) * ANCHORS
 }

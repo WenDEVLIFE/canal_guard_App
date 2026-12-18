@@ -61,10 +61,25 @@ val preprocessed = ImagePreprocessor.preprocess(
 - Model input (all models): `(1, 640, 640, 3)` float32, NHWC RGB in `[0, 1]`
   (`1,228,800` elements; `DetectorTensorContract.inputShape` / `INPUT_ELEMENT_COUNT`)
 - Model output: `(1, C, 8400)` float32 where `C = 6` for `damage_*` and `C = 5` for
-  `waste_*` (`DetectorTensorContract.outputChannels` / `outputShape`); 8,400 anchors
-- Detection coordinates: per-anchor box `(fcx, fcy, w, h)` in letterboxed photo space
-  (map back to source photo space with the preprocessing `scale` and `padX`/`padY`)
-- NMS with IoU threshold 0.7 (decoding/NMS implementation pending)
+  `waste_*` (`DetectorTensorContract.outputChannels` / `outputShape` /
+  `outputElementCount`); 8,400 anchors in channel-major layout
+  (`flat index = channel * 8400 + anchor`)
+- Verified output channel layout:
+  - channels `0..3` = box `(cx, cy, w, h)` in letterboxed 640×640 pixel space
+  - channels `4..C-1` = per-class confidence scores already in `[0, 1]` (post-sigmoid;
+    Damage has 2 class scores, Waste has 1); decoding uses the highest-scoring class per
+    anchor
+- Detection decoding (`inference/DetectionDecoder.kt`): keep anchors only when confidence
+  is strictly greater than the threshold (`confidence > threshold`, default `0.25f`,
+  configurable) and the box values are finite with positive width/height; map to source
+  photo space with `(cx - padX) / scale`, `(cy - padY) / scale`, `w / scale`, `h / scale`
+  and clamp edges to `[0, sourceWidth] × [0, sourceHeight]` (boxes fully outside or
+  collapsed are dropped)
+- NMS (`inference/Nms.kt`): greedy per-class NMS with IoU threshold `0.7` (suppress when
+  a kept same-class box has `iou > 0.7`, strict); ordered by confidence descending with
+  a deterministic class-ID tie-break
+- Inference (`inference/DetectorInference.kt`): one single-threaded `runInference` call
+  per photo inside a single `ModelLifecycle.scan`, reusing the resident interpreter
 - Assessment pipeline: boxes → severity → recommendation (Kotlin port pending)
 
 ## File Locations
@@ -78,12 +93,16 @@ val preprocessed = ImagePreprocessor.preprocess(
 | `app/src/main/assets/waste_float32.tflite` | Bundled Waste float32 dev/fallback variant |
 | `src/models/damage_detector.py` | Python detector class for training |
 | `app/src/main/java/com/wendev/canalguard/inference/ModelAssets.kt` | Asset filename contract (`ModelPrecision.DynamicInt8` default, `Float32` dev) |
-| `app/src/main/java/com/wendev/canalguard/inference/LiteRTModelLoader.kt` | LiteRT loader (`org.tensorflow.lite.Interpreter`, direct `ByteBuffer`, `setNumThreads(1)`) |
+| `app/src/main/java/com/wendev/canalguard/inference/LiteRTModelLoader.kt` | LiteRT loader (`org.tensorflow.lite.Interpreter`, direct `ByteBuffer`, `setNumThreads(1)`); `LiteRTModelInterpreter` implements `DetectorModelInterpreter.runInference` with reusable direct native-order input/output buffers |
 | `app/src/main/java/com/wendev/canalguard/inference/ModelLifecycle.kt` | Single-resident model lifecycle state machine |
 | `app/src/main/java/com/wendev/canalguard/inference/ColorConverter.kt` | BGR↔RGB byte-triple and ARGB int channel swap |
 | `app/src/main/java/com/wendev/canalguard/inference/Letterbox.kt` | Pure-Kotlin letterbox (`ArgbImage`, `LetterboxResult`, `Letterbox`) |
 | `app/src/main/java/com/wendev/canalguard/inference/ImagePreprocessor.kt` | `/255` NHWC RGB normalization, `Bitmap` adapter, transform metadata |
-| `app/src/main/java/com/wendev/canalguard/inference/DetectorTensorContract.kt` | Verified input/output tensor shapes for Damage/Waste |
+| `app/src/main/java/com/wendev/canalguard/inference/DetectorTensorContract.kt` | Verified input/output tensor shapes and element counts for Damage/Waste |
+| `app/src/main/java/com/wendev/canalguard/inference/Detection.kt` | Decoded box in source-photo pixel coordinates `(cx, cy, width, height, confidence, classId)` |
+| `app/src/main/java/com/wendev/canalguard/inference/DetectionDecoder.kt` | Channel-major output decoding, strict confidence threshold, letterbox undo and source clamping |
+| `app/src/main/java/com/wendev/canalguard/inference/Nms.kt` | Greedy per-class NMS (IoU `0.7`, strict) and edge-based IoU |
+| `app/src/main/java/com/wendev/canalguard/inference/DetectorInference.kt` | `DetectorModelInterpreter` runtime interface and single-run detect orchestrator through `ModelLifecycle` |
 
 ## Testing Verification
 
