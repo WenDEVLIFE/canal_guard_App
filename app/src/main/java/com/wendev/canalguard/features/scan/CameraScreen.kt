@@ -35,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,60 +89,72 @@ public fun CameraScreen(
         runCatching { context.startActivity(intent) }
     }
 
-    var hasCameraPermission by remember {
-        mutableStateOf(isCameraPermissionGranted(context))
+    var permissionState by rememberSaveable(stateSaver = cameraPermissionStateSaver) {
+        mutableStateOf(
+            CameraPermissionState(
+                hasCameraPermission = isCameraPermissionGranted(context),
+            ),
+        )
     }
-    var hasRequestedPermission by rememberSaveable { mutableStateOf(false) }
-    var permissionDenied by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        hasCameraPermission = granted
-        permissionDenied = !granted
+        permissionState = permissionState.onPermissionResult(granted)
     }
 
     LaunchedEffect(Unit) {
-        if (!hasCameraPermission && !hasRequestedPermission) {
-            hasRequestedPermission = true
+        if (permissionState.shouldRequestPermission) {
+            permissionState = permissionState.onRequestStarted()
             runCatching { permissionLauncher.launch(Manifest.permission.CAMERA) }
-                .onFailure { permissionDenied = true }
+                .onFailure { permissionState = permissionState.onRequestLaunchFailed() }
         }
     }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                val granted = isCameraPermissionGranted(context)
-                hasCameraPermission = granted
-                if (granted) {
-                    permissionDenied = false
-                } else if (hasRequestedPermission) {
-                    permissionDenied = true
-                }
+                permissionState = permissionState.onResume(isCameraPermissionGranted(context))
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    when {
-        hasCameraPermission -> CameraCaptureContent(
+    when (permissionState.stage) {
+        CameraPermissionStage.Capture -> CameraCaptureContent(
             onCancel = onCancel,
             onPhotoCaptured = onPhotoCaptured,
             modifier = modifier,
         )
-        permissionDenied -> CameraPermissionContent(
+        CameraPermissionStage.PermissionDenied -> CameraPermissionContent(
             onCancel = onCancel,
             onOpenSettings = openSettings,
             modifier = modifier,
         )
-        else -> CameraLoadingContent(
+        CameraPermissionStage.Loading -> CameraLoadingContent(
             onCancel = onCancel,
             modifier = modifier,
         )
     }
 }
+
+private val cameraPermissionStateSaver: Saver<CameraPermissionState, Any> = listSaver(
+    save = {
+        listOf(
+            it.hasCameraPermission,
+            it.hasRequestedPermission,
+            it.permissionDenied,
+        )
+    },
+    restore = { saved ->
+        CameraPermissionState(
+            hasCameraPermission = saved[0],
+            hasRequestedPermission = saved[1],
+            permissionDenied = saved[2],
+        )
+    },
+)
 
 @Composable
 private fun CameraCaptureContent(

@@ -31,6 +31,8 @@ not estimate hydraulic capacity, and does not issue repair specifications.
 |---|---|
 | Language / UI | Kotlin, Jetpack Compose, Material 3 as a base only (tokens from `Theme.kt`) |
 | Min SDK / target | 26 / 35 (single `minSdk` for the whole app); `compileSdk 35` |
+
+> **SDK/test note (2026-12-18)**: `compileSdk 35` / `targetSdk 35` remain the spec values above, but the current dependency set cannot compile against 35 — `core-ktx` 1.19.1, `lifecycle-runtime-compose`/`lifecycle-viewmodel-compose` 2.11.0, and `solar-icons-*` 2.0.0 require `minCompileSdk=37`, while `activity` 1.13.0 and `camera-*` 1.7.0 require 36 — so the build currently uses 37 pending a spec-alignment or dependency/icon rollback decision. JVM unit tests now total 174, including permission-state tests (`CameraPermissionStateTest` 9) and a pure-JVM capture→inference→assessment pipeline test (`CaptureToAssessmentIntegrationTest` 5); real device camera/model runtime verification remains pending.
 | Inference | LiteRT, `com.google.ai.edge.litert:litert:2.3.0` |
 | Models | TFLite from `WenDEVLIFE/canalguard-ai`, `*_dynamic_int8.tflite` preferred |
 | Camera | CameraX (`ImageCapture` stills, `Preview` for framing) |
