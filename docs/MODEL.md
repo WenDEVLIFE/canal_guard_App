@@ -80,7 +80,11 @@ val preprocessed = ImagePreprocessor.preprocess(
   a deterministic class-ID tie-break
 - Inference (`inference/DetectorInference.kt`): one single-threaded `runInference` call
   per photo inside a single `ModelLifecycle.scan`, reusing the resident interpreter
-- Assessment pipeline: boxes → severity → recommendation (Kotlin port pending)
+- Assessment pipeline (`assessment/`, Kotlin port of the Python engine; live Result wiring and 2dp box overlays still pending):
+  - `ConditionAssessment` (`assessment/ConditionAssessment.kt`) ports `condition_assessment.py` verbatim: label normalization (`trim` → lowercase → `-`/space to `_`), `DAMAGE_LABELS`/`WASTE_LABELS` mappings, inclusive engine confidence filtering `confidence >= threshold` (default `0.25`, unlike the decoder's strict `>`), confidence statistics, exact status/message/recommendation/action/disclaimer strings, and `combineAssessments` (unverified damage still counts as detected, pending-mode recommendations, routine-monitoring de-duplication)
+  - `SeverityClassifier` (`assessment/SeverityClassifier.kt`) ports `severity.py`: provisional bands `minor` `< 0.15`, `moderate` `<= 0.40`, `severe` above, with a `0.07` uncertainty margin (`lower = max(0, ratio - 0.07)`, `upper = ratio + 0.07`, upper unclamped); both bounds in the same band return it, otherwise `"inconclusive"`; zero coverage returns `severity = null` with reason `"no_coverage"`; invalid ratios (non-finite, negative, `> 1.0 + 1e-9`) are rejected; `assess` attaches no severity when `totalDetections == 0` or coverage is malformed
+  - `CoverageCalculator` (`assessment/CoverageCalculator.kt`) ports `coverage.py`: clip/round boxes to the frame, rasterize into one label buffer stamped in ascending `classId` order so the higher class ID owns shared pixels, per-class pixel/ratio/percentage/confidence stats ordered by ascending `classId`
+  - `DetectionAssessment` (`assessment/DetectionAssessment.kt`) bridges inference `Detection`s: Damage classId `0`/`1` → `damage_0`/`damage_1` → `crack`/`spalling`; Waste classId `0` → `floater` → `floating_debris`; unknown IDs fall through as `damage_X`/`waste_X` → `UNRECOGNIZED_DETECTIONS`
 
 ## File Locations
 
@@ -103,6 +107,15 @@ val preprocessed = ImagePreprocessor.preprocess(
 | `app/src/main/java/com/wendev/canalguard/inference/DetectionDecoder.kt` | Channel-major output decoding, strict confidence threshold, letterbox undo and source clamping |
 | `app/src/main/java/com/wendev/canalguard/inference/Nms.kt` | Greedy per-class NMS (IoU `0.7`, strict) and edge-based IoU |
 | `app/src/main/java/com/wendev/canalguard/inference/DetectorInference.kt` | `DetectorModelInterpreter` runtime interface and single-run detect orchestrator through `ModelLifecycle` |
+| `app/src/main/java/com/wendev/canalguard/assessment/AssessmentModels.kt` | Assessment, combined, severity and coverage result models (`AssessmentStatus`, `MaintenanceAction`, `AssessmentMode`, `ConditionAssessmentResult`, `CombinedAssessmentResult`, `SeverityDetail`, `CoverageResult`) |
+| `app/src/main/java/com/wendev/canalguard/assessment/ConditionAssessment.kt` | Verbatim Kotlin port of `condition_assessment.py` |
+| `app/src/main/java/com/wendev/canalguard/assessment/SeverityClassifier.kt` | Verbatim Kotlin port of `severity.py` |
+| `app/src/main/java/com/wendev/canalguard/assessment/CoverageCalculator.kt` | Verbatim Kotlin port of `coverage.py` |
+| `app/src/main/java/com/wendev/canalguard/assessment/DetectionAssessment.kt` | Inference `Detection` → coverage + assessment bridge |
+
+> **Pending:** `DetectorInference` + `DetectionAssessment` are not yet wired into
+> `ResultViewModel`/`ResultScreen`; live assessment display and 2dp box overlays remain
+> pending.
 
 ## Testing Verification
 
