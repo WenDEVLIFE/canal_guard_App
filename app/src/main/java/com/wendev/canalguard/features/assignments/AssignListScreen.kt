@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.wendev.canalguard.repository.Assignment
@@ -30,6 +31,7 @@ import com.wendev.canalguard.ui.components.CanalGuardCard
 import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
+import com.wendev.canalguard.ui.components.CanalGuardSecondaryButton
 import com.wendev.canalguard.ui.components.CanalGuardSectionText
 import com.wendev.canalguard.ui.components.CanalGuardSyncPill
 import com.wendev.canalguard.ui.components.CanalGuardTextButton
@@ -139,6 +141,7 @@ public fun AssignmentListScreen(
 @Composable
 public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, onStartScan: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.canalGuardColors
+    val context = LocalContext.current
     Column(modifier.fillMaxSize()) {
         CanalGuardTopAppBar(
             title = assignment.location.name,
@@ -199,6 +202,15 @@ public fun AssignmentDetailScreen(assignment: Assignment, onBack: () -> Unit, on
                             text = "Coordinates: $latitude, $longitude",
                             color = colors.inkMuted,
                             modifier = Modifier.padding(top = CanalGuardSpacing.xs),
+                        )
+                        CanalGuardSecondaryButton(
+                            text = "Open in maps",
+                            onClick = {
+                                openLocationInMaps(context, latitude, longitude, assignment.location.name)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = CanalGuardSpacing.sm),
                         )
                     }
                 }

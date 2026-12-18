@@ -98,6 +98,8 @@ Status row                                SpaceBetween, centred
   Refresh                                 text button, right-aligned
   status message                          meta, inkMuted (when present)
 [ Assigned work  N ] [ In progress  M ]   two 16dp-radius metric tiles, gap 12
+Scan mode                                 section 20/600
+  [ Damage | Waste ]                      CanalGuardModeSegmentedControl, 48dp target
 [ Scan canal ]                            primary button, 56dp, 12dp radius, full width
 Assigned work                    View all  section 20/600 + text button
   shared AssignmentCard × up to 2         16dp-radius surface card, onClick opens detail
@@ -114,12 +116,14 @@ the worker's initials when the profile is loaded, a 24dp spinner while loading, 
 Icons Linear `User` glyph otherwise. Name/email fall back to "Loading profile…" /
 "Fetching your profile…" while loading, or "CanalGuard worker" / "Field inspection workspace"
 without a profile. The metric tiles show the active assignment count and the count with
-status `in_progress` (numeric-mono values). "Scan canal" opens the Scan tab; "View all" opens
-the Assigned tab and the empty-state Refresh action reloads assignments in place. Tapping a
-preview card opens Assignment detail. When assignments come from cache, the status row shows
-the `Offline · cached` pill; "Refresh" reloads assignments without leaving the Home tab. A
-load or save message is shown in `inkMuted` under the row. Saving an investigation returns
-to the dashboard with the success message.
+status `in_progress` (numeric-mono values). The "Scan mode" `CanalGuardModeSegmentedControl`
+selects Damage or Waste (session-only, shared with the Scan tab and carried through
+`WorkerScreen.Camera`/`Result`; `CameraScreen` shows the matching banner). "Scan canal" opens
+the Scan tab; "View all" opens the Assigned tab and the empty-state Refresh action reloads
+assignments in place. Tapping a preview card opens Assignment detail. When assignments come
+from cache, the status row shows the `Offline · cached` pill; "Refresh" reloads assignments
+without leaving the Home tab. A load or save message is shown in `inkMuted` under the row.
+Saving an investigation returns to the dashboard with the success message.
 
 ### 4.2.1 Assigned work (Assigned tab)
 
@@ -137,12 +141,60 @@ work" app bar:
   rows (gap 12dp, bottom padding 24dp).
 - Assignment detail keeps the 56dp app bar with back button and a sticky "Start scan" primary
   action. Its scrollable body contains 16dp-radius cards: an Overview card (40dp `MapPoint`
-  badge, site type, human status + priority, canal name, coordinates), a Directions card
-  (32dp `Route` badge + section heading), and a Requested work card (32dp `ClipboardList`
-  badge + section heading, work body, optional instructions meta).
-- The Scan tab's empty state ("Go to assignments") and the dashboard's "View all" both open
+  badge, site type, human status + priority, canal name, coordinates, and — when both
+  coordinates are present — a full-width `CanalGuardSecondaryButton` "Open in maps" under
+  the coordinates meta), a Directions card (32dp `Route` badge + section heading), and a
+  Requested work card (32dp `ClipboardList` badge + section heading, work body, optional
+  instructions meta). "Open in maps" opens a generic `geo:` intent chooser
+  ("Open location in maps") for Google Maps or any installed maps app, with a web Google
+  Maps fallback (`https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`) when no maps
+  app resolves; `AndroidManifest.xml` declares a `<queries>` entry for the `geo` scheme.
+- The Scan tab's no-assignments panel action ("Go to assignments") and the dashboard's "View all" both open
   this tab. Assignment detail and Scan context hide the bottom navigation and use the
   48dp back icon button.
+
+- `features/assignments/LocationMaps.kt` builds the map intents with pure JVM-testable
+  `buildGeoMapUri` (`geo:<lat>,<lng>?q=<lat>,<lng>` plus an optional URL-encoded label in
+  parentheses, e.g. `(Matina%20Aplaya)`) and `buildWebMapUri`. `openLocationInMaps` resolves
+  the `geo:` intent (visible via the manifest `<queries>` block), starts a chooser so any
+  installed maps app works, falls back to the web Google Maps URI on no resolution or
+  launch failure, and adds `FLAG_ACTIVITY_NEW_TASK` for non-Activity contexts. Failures are
+  swallowed with `runCatching` so the button never crashes the screen.
+
+### 4.2.2 Scan entry (Scan tab)
+
+`features/scan/ScanEntryScreen.kt` is camera-first: tapping the Scan tab opens the camera
+in camera mode immediately, with the bottom navigation still visible below the camera
+content. A compact `CanalGuardCard` selection panel is overlaid at the top center of the
+camera preview (16dp side padding, offset below the cancel/torch row and mode banner) and
+contains: a `CanalGuardMetaText` "Scan mode", the full-width
+`CanalGuardModeSegmentedControl` (Damage/Waste), and a 56dp `CanalGuardNoteRow`
+("Assigned task" / selected location name or "Select an assigned task") that opens a
+"Choose assigned task" Material 3 `AlertDialog` (16dp sheet radius, surface container,
+zero tonal elevation) listing a `CanalGuardNoteRow` per active assignment (location name
+label, work value) with a "Cancel" `CanalGuardTextButton`; tapping a row selects the task
+and closes the dialog. The selected mode is the same session-selected mode as Home
+(`AppViewModel.selectedMode` / `setSelectedMode`), so choosing a mode on either page
+updates the camera banner and the mode carried into `WorkerScreen.Result`.
+
+The panel is open initially while no assigned task is selected; selecting a task (or
+tapping the panel's "Done" `CanalGuardTextButton`) collapses it and shows the camera
+unobstructed. Once a task is selected and the panel is closed, a 48dp circular paper-90%
+scrim button at the top-right (Solar `Settings` icon, content description "Change scan
+mode or assigned task") replaces the panel and reopens it when tapped. Switching the task
+from the reopened panel closes it again. The camera preview is visible immediately, but
+the shutter stays disabled and the capture action early-returns while the panel is open or
+no task is selected: the framing hint reads "Select an assigned task to start scanning"
+when no task is selected and "Confirm your selection to enable the camera" while a selected
+panel is still open. When there are assignments but no selection the panel shows "Select an
+assigned task to enable the camera."; when there are no assignments it shows "No assigned
+tasks available. Go to Assigned work." with a "Go to assignments" text button. The
+camera's cancel/back arrow returns to the Assigned work tab (`openAssignments`). After
+selecting a task and closing the panel (optionally switching Damage or Waste) the shutter
+captures a still, and `ScanEntryViewModel.onPhotoCaptured` routes to
+`WorkerScreen.Result` through `AppViewModel.completeCapture(assignment, photoPath)` with
+the session mode. Parameterless previews cover the empty panel, a selected task, and a
+Waste-selected panel.
 
 ### 4.3 Camera
 
@@ -167,6 +219,10 @@ Camera open requests CAMERA; denied access shows a full-screen explanation with 
 and "Open settings", rechecking on `ON_RESUME`. Binding failures show a full-screen
 "Camera unavailable" fallback ("Could not start the camera. Try again." / "Try again"), and
 captured JPEGs are written temporarily to `cacheDir` before the scan context screen opens.
+`CameraScreen` also accepts optional `captureEnabled: Boolean = true`,
+`captureDisabledHint: String? = null`, and a `selectionOverlay` `BoxScope` slot (defaults
+preserve the Assignment Detail direct-camera route); the Scan tab uses them to overlay the
+selection panel and gate the shutter/hint until a task is selected.
 
 ### 4.4 Result
 
@@ -178,6 +234,8 @@ area to 45% of the available viewport height: a full-width 16dp-radius (`CanalGu
 `BitmapFactory` call and displays the image with `ContentScale.Crop` and content description
 "Captured photo"; a missing path, missing file, or decode failure falls back to a neutral
 placeholder ("No photo captured." / "Photo preview unavailable on this device.") with no crash.
+When decoded boxes are present, the severity-coloured 2dp stroke / 1dp `surface` halo
+overlays below are drawn over the displayed photo.
 
 The scrollable body (16dp padding, 16dp spacing between blocks) then shows, in order:
 
@@ -202,9 +260,13 @@ The scrollable body (16dp padding, 16dp spacing between blocks) then shows, in o
   (`DangerTriangle`, `severe` / `severeTint`), Waste (`TrashBinTrash`, `moderate` /
   `moderateTint`), Metal (`Wrench`, `minor` / `minorTint`), announced to TalkBack as
   "`<label>` category".
-- **Metric tiles** — two `CanalGuardMetricTile`s in one row (8dp gap): Detections and Coverage
-  (rounded percentage). Absent values show "—" with "not recorded" semantics; no fabricated
-  counts or confidence numbers.
+- **Metric tiles** — two `CanalGuardMetricTile`s in one row (8dp gap): Detections and Coverage.
+  Coverage is formatted from the 0..1 ratio as `0%` at zero, `<0.1%` below 0.1%, one decimal
+  below 10% (e.g. `0.2%`, `0.4%`), and a whole percent from 10% up (e.g. `12%`) so small
+  nonzero coverage never rounds to `0%`; TalkBack announces the same precision ("Coverage,
+  less than 0.1 percent", "Coverage, 0.2 percent", "Coverage, 12 percent"). Absent or
+  invalid values show "—" with "not recorded" semantics; no fabricated counts or confidence
+  numbers.
 - **Recommendation** and **Action** sections — `section` headings with `body` 16 copy, falling
   back to muted "No recommendation recorded." / "No action recorded." when blank.
 - **Note row** — 56dp `CanalGuardNoteRow` ("Note" / note text or "Add a note") opening a
@@ -221,21 +283,30 @@ saving, while assessing, or after an assessment error. Save first copies the cap
 `cacheDir` into app-private `filesDir/photos/<inspectionId>.jpg` via `LocalPhotoStore`
 (setting `photoPath` to its `file://` URI; the photo stays local only and is never uploaded),
 then upserts a `LocalScanRecordEntity` into the Room database `canalguard.db` (`scan_records`)
-with `syncState = "pending"`, then calls the existing `AssignmentRepository.saveInvestigation`
-best-effort. If photo storage fails the worker stays on Result with a "Not enough storage —
-free some space, then save." alert; if the local insert fails the worker stays on Result with a
-"Could not save result" alert (and any newly copied photo is deleted); if only the remote call
-fails the local record keeps its pending state and `lastError`, and the app returns to Home with
-"Result saved on this device. Sync pending." Otherwise it returns to Home with "Result saved.".
+with `syncState = "pending"`, then calls `AssignmentRepository.syncLocalRecord(finalRecord)`
+best-effort so the direct Firestore write includes the full assessment/mode/coverage/feedback/
+versions payload and the `has_photo` boolean for both Damage and Waste (never photo paths,
+URIs, bytes, or raw detection boxes). If photo storage fails the worker stays on Result with a
+"Not enough storage — free some space, then save." alert; if the local insert fails the worker
+stays on Result with a "Could not save result" alert (and any newly copied photo is deleted);
+if only the remote call fails the local record keeps its pending state and `lastError`, and the
+app returns to Home with "Result saved on this device. Sync pending." Otherwise it returns to
+Home with "Result saved.".
 
-Detection-box overlays are not drawn yet because the TFLite inference/assessment pipeline is
-still pending: live captures currently reach Result with `assessment == null` and show the
-honest "Assessment unavailable" state, while parameterless previews cover populated (moderate
-severity, badges, metrics, note, score 8 with comment), no-assessment, assessing, error, and
-no-target results. When box overlays are added they are drawn as 2dp strokes in the severity
-colour with a 1dp `surface` halo — no labels on boxes, no confidence numbers. The Result
-screen never uses green, never labels a no-detection result "safe" / "passed" / "OK", and never
-fabricates detections, metrics, or recommendations.
+Detection-box overlays are drawn over the decoded Result photo: normalized (0..1)
+source-photo boxes from `DetectionOverlayMapper` (the same target-class allowlist as the
+assessment engine; blocked face/animal/unknown classes never produce boxes; no labels or
+confidence values carried) are mapped through the `ContentScale.Crop` scale/offset in a
+`Canvas(Modifier.matchParentSize())` clipped to the photo's 16dp shape. Each box is a 2dp
+stroke in the assessment severity colour (`severe` / `moderate` / `minor`, `inkMuted` for
+inconclusive or absent severity) over a 1dp `surface` halo (a 4dp halo stroke drawn
+beneath) — no labels on boxes, no confidence numbers. Overlays stay UI-only in
+`ResultUiState.boxes`, are never persisted or synced, and are cleared on error or blocked
+paths. Live captures with `assessment == null` show the honest "Assessment unavailable"
+state, while parameterless previews cover populated (moderate severity, badges, metrics,
+note, score 8 with comment), no-assessment, assessing, error, and no-target results. The
+Result screen never uses green, never labels a no-detection result "safe" / "passed" / "OK",
+and never fabricates detections, metrics, or recommendations.
 
 ### 4.5 Note sheet
 
@@ -293,19 +364,27 @@ text (and "Not yet on the server." accompanies Pending). The scrollable 16dp-pad
   "Visible condition recorded" when severity exists without a status, else "Assessment not
   recorded". Severity chip only when severity is present (Inconclusive is neutral); otherwise
   "No severity assessment recorded." in `meta`.
-- **Metric tiles** in one row (12dp gap): Detections and Coverage (`%`, "—" when absent), with
-  localized content descriptions ("Detections, 3", "Coverage, 12 percent", or "not recorded").
+- **Metric tiles** in one row (12dp gap): Detections and Coverage, using the shared
+  `formatCoveragePercent` / `coverageContentDescription` formatting (`<0.1%` and one decimal
+  below 10%, whole percent above, "—" when absent), with localized content descriptions
+  ("Detections, 3", "Coverage, 12 percent", or "not recorded").
 - **Recommendation** section (`body`, "No recommendation recorded." when absent).
 - **Worker note** in a `surface` card ("No note was added." when blank) plus the immutable-record
   copy "Records cannot be edited. Scan again to add a correction."
 - **Meta block** in `caption` 12: Timestamp, Canal ID, optional Scan mode and Schema version,
   Model version, App version, Record ID, and severe "Last error: …" when sync failed.
 
-`features/records/RecordRepository.kt` maps Firestore `inspections` (nested `assessment` with
-top-level fallbacks) into `ScanRecord`; Firestore rows carry no photo path, so `openRecord`
-looks up the matching local Room row and overlays its `photoPath` URI when present. Photos
-stay in app-private `filesDir/photos` and `RecordSyncWorker`/`syncLocalRecord` only send the
-`has_photo` boolean, never the URI, path, or bytes.
+`features/records/RecordRepository.kt` reads Firestore `inspections` (nested `assessment` with
+top-level fallbacks) into `ScanRecord`, reads Room `scan_records` best-effort, and merges the
+two: remote-only rows are preserved, local rows overlay matching remote ids with the local
+photo path/has-photo flag, assessment fields, sync state, and `lastError` (remote non-blank
+fallbacks fill local gaps), and local-only pending/failed records are appended newest-first
+with the shared id tie-break. On a remote failure, non-empty local rows are returned as a
+cache fallback (`fromCache = true`); otherwise the load error surfaces as before. Because
+merged rows already carry the local `photoPath`, the Records list/detail can display local
+photos directly (`openRecord` still overlays the local Room `photoPath` as a best-effort
+fallback). Photos stay in app-private `filesDir/photos` and `RecordSyncWorker`/`syncLocalRecord`
+only send the `has_photo` boolean, never the URI, path, or bytes.
 
 ### 4.7 Settings
 

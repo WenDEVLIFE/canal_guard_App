@@ -32,6 +32,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.wendev.canalguard.features.result.coverageContentDescription
+import com.wendev.canalguard.features.result.formatCoveragePercent
 import com.wendev.canalguard.repository.RecordSyncState
 import com.wendev.canalguard.repository.ScanRecord
 import com.wendev.canalguard.ui.components.CanalGuardBodyText
@@ -54,7 +56,6 @@ import com.wendev.canalguard.ui.theme.canalGuardColors
 import io.github.wolfeleo2.solaricons.SolarIcons
 import io.github.wolfeleo2.solaricons.core.SolarIcon
 import io.github.wolfeleo2.solaricons.linear.Camera
-import kotlin.math.roundToInt
 
 @Composable
 public fun RecordDetailScreen(
@@ -135,7 +136,7 @@ public fun RecordDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(CanalGuardSpacing.sm),
             ) {
                 val detections = record.detections
-                val coveragePercent = record.coverage?.let { (it * 100).roundToInt() }
+                val coverage = record.coverage?.toFloat()
                 CanalGuardMetricTile(
                     caption = "Detections",
                     value = detections?.toString() ?: "—",
@@ -148,12 +149,8 @@ public fun RecordDetailScreen(
                 )
                 CanalGuardMetricTile(
                     caption = "Coverage",
-                    value = coveragePercent?.let { "$it%" } ?: "—",
-                    contentDescription = if (coveragePercent != null) {
-                        "Coverage, $coveragePercent percent"
-                    } else {
-                        "Coverage, not recorded"
-                    },
+                    value = formatCoveragePercent(coverage),
+                    contentDescription = coverageContentDescription(coverage),
                     modifier = Modifier.weight(1f),
                 )
             }

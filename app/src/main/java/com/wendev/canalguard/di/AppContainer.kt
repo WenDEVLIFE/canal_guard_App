@@ -7,11 +7,16 @@ import com.wendev.canalguard.features.records.AssignmentCacheStore
 import com.wendev.canalguard.features.records.LocalPhotoStore
 import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.firebase.FirebaseConfig
+import com.wendev.canalguard.inference.DetectorInference
+import com.wendev.canalguard.inference.LiteRTModelLoader
+import com.wendev.canalguard.inference.ModelLifecycle
 import com.wendev.canalguard.repository.AndroidNetworkStatusRepository
 import com.wendev.canalguard.repository.AssignmentRepository
 import com.wendev.canalguard.repository.NetworkStatusRepository
 import com.wendev.canalguard.repository.RecordRepository
 import com.wendev.canalguard.repository.SettingsRepository
+import com.wendev.canalguard.security.MlKitScanSubjectGuard
+import com.wendev.canalguard.security.ScanSubjectGuard
 import com.wendev.canalguard.ui.theme.ThemePreferences
 import com.wendev.canalguard.worker.AppUiMessenger
 
@@ -24,6 +29,9 @@ class AppContainer(context: Context) {
 
     val configured: Boolean = FirebaseConfig.initialize(appContext)
     val messenger = AppUiMessenger()
+    val scanSubjectGuard: ScanSubjectGuard = MlKitScanSubjectGuard(appContext)
+    val modelLifecycle = ModelLifecycle(LiteRTModelLoader(appContext))
+    val detectorInference = DetectorInference(modelLifecycle)
     val settingsRepository: SettingsRepository
     val networkStatusRepository: NetworkStatusRepository = AndroidNetworkStatusRepository(appContext)
     val assignmentRepository: AssignmentRepository?

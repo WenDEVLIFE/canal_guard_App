@@ -33,12 +33,14 @@ import com.wendev.canalguard.repository.WorkerProfile
 import com.wendev.canalguard.ui.components.CanalGuardEmptyState
 import com.wendev.canalguard.ui.components.CanalGuardMetaText
 import com.wendev.canalguard.ui.components.CanalGuardMetricTile
+import com.wendev.canalguard.ui.components.CanalGuardModeSegmentedControl
 import com.wendev.canalguard.ui.components.CanalGuardPrimaryButton
 import com.wendev.canalguard.ui.components.CanalGuardSectionText
 import com.wendev.canalguard.ui.components.CanalGuardSyncPill
 import com.wendev.canalguard.ui.components.CanalGuardTextButton
 import com.wendev.canalguard.ui.components.CanalGuardTitleText
 import com.wendev.canalguard.ui.components.CanalGuardTopAppBar
+import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.components.SyncPillState
 import com.wendev.canalguard.ui.previews.PreviewSurface
 import com.wendev.canalguard.ui.previews.previewAssignments
@@ -67,6 +69,8 @@ public fun WorkerDashboardScreen(
     onScan: () -> Unit,
     onViewAssignments: () -> Unit,
     onOpenAssignment: (Assignment) -> Unit,
+    selectedMode: DetectionMode = DetectionMode.Damage,
+    onModeChange: (DetectionMode) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.canalGuardColors
@@ -130,6 +134,18 @@ public fun WorkerDashboardScreen(
                     value = inProgressCount.toString(),
                     contentDescription = "In progress, $inProgressCount",
                     modifier = Modifier.weight(1f),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(CanalGuardSpacing.xs)) {
+                CanalGuardSectionText(
+                    text = "Scan mode",
+                    color = colors.ink,
+                )
+                CanalGuardModeSegmentedControl(
+                    selected = selectedMode,
+                    onSelect = onModeChange,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 

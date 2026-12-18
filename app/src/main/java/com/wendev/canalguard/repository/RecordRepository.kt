@@ -89,6 +89,27 @@ class RecordRepository(
     private val firestore: FirebaseFirestore? = null,
 ) {
     suspend fun loadRecords(): RecordLoad {
+        val localRows = runCatching { localRecordStore?.records() }.getOrNull().orEmpty()
+        val workerUid = auth?.currentUser?.uid
+        return try {
+            val remote = loadRemoteRecords()
+            RecordLoad(
+                records = mergeScanRecords(remote.records, localRows, workerUid),
+                fromCache = remote.fromCache,
+            )
+        } catch (error: Exception) {
+            if (localRows.isNotEmpty()) {
+                RecordLoad(
+                    records = mergeScanRecords(emptyList(), localRows, workerUid),
+                    fromCache = true,
+                )
+            } else {
+                throw error
+            }
+        }
+    }
+
+    private suspend fun loadRemoteRecords(): RecordLoad {
         val firebaseAuth = auth ?: error("Sign in to load records.")
         val database = firestore ?: error("Records are not configured.")
         val uid = firebaseAuth.currentUser?.uid ?: error("Sign in to load records.")
@@ -144,6 +165,11 @@ class RecordRepository(
 
     suspend fun updateSyncState(id: String, state: String, lastError: String?) {
         localRecordStore?.updateSyncState(id, state, lastError)
+    }
+
+    /** Requeues `failed` Room rows as `pending` so the sync worker retries them. */
+    suspend fun requeueFailed() {
+        localRecordStore?.requeueFailed()
     }
 
     /**
@@ -215,11 +241,12 @@ class RecordRepository(
             return SaveResultOutcome.Failed("Could not save result. Try again.")
         }
 
-        // Local Room insert succeeded; existing Firestore save is best-effort.
+        // Local Room insert succeeded; direct Firestore save is best-effort and writes
+        // the full assessment/mode/has_photo payload via the same idempotent sync path.
         val repo = assignmentRepository
         if (repo != null) {
             try {
-                repo.saveInvestigation(assignment, inspectionId, note)
+                repo.syncLocalRecord(finalRecord)
                 runCatching { store.updateSyncState(inspectionId, "synced", null) }
                 return SaveResultOutcome.Saved(pendingSync = false)
             } catch (error: Exception) {
@@ -282,6 +309,84 @@ class RecordRepository(
             lastError = asString(data["last_error"], data["lastError"]),
         )
     }
+}
+
+internal fun LocalScanRecordEntity.toScanRecord(workerUid: String?): ScanRecord = ScanRecord(
+    id = id,
+    canalId = canalId?.takeIf { it.isNotBlank() } ?: locationId,
+    canalName = canalName.orEmpty(),
+    locationId = locationId,
+    locationName = locationName.orEmpty(),
+    capturedAtMillis = createdAtMillis,
+    severity = parseSeverity(severity),
+    status = status,
+    mode = parseMode(mode),
+    note = note,
+    detections = detections,
+    coverage = coverage,
+    hasPhoto = !photoPath.isNullOrBlank(),
+    photoPath = photoPath,
+    workerId = workerUid,
+    schemaVersion = schemaVersion,
+    modelVersion = modelVersion,
+    appVersion = appVersion,
+    recommendation = recommendation,
+    syncState = parseLocalSyncState(syncState),
+    lastError = lastError,
+)
+
+internal fun mergeScanRecords(
+    remote: List<ScanRecord>,
+    local: List<LocalScanRecordEntity>,
+    workerUid: String?,
+): List<ScanRecord> {
+    val localById = local.associateBy { it.id }
+    val remoteIds = remote.mapTo(HashSet()) { it.id }
+    val merged = mutableListOf<ScanRecord>()
+    remote.forEach { remoteRecord ->
+        val localRecord = localById[remoteRecord.id]?.toScanRecord(workerUid)
+        merged += if (localRecord != null) {
+            mergeLocalWithRemote(localRecord, remoteRecord)
+        } else {
+            remoteRecord
+        }
+    }
+    local.forEach { entity ->
+        if (entity.id !in remoteIds) {
+            merged += entity.toScanRecord(workerUid)
+        }
+    }
+    return merged.sortedWith(recordComparator)
+}
+
+private fun mergeLocalWithRemote(local: ScanRecord, remote: ScanRecord): ScanRecord = ScanRecord(
+    id = remote.id,
+    canalId = local.canalId.ifBlank { remote.canalId },
+    canalName = local.canalName.ifBlank { remote.canalName },
+    locationId = local.locationId.ifBlank { remote.locationId },
+    locationName = local.locationName.ifBlank { remote.locationName },
+    capturedAtMillis = local.capturedAtMillis ?: remote.capturedAtMillis,
+    severity = local.severity ?: remote.severity,
+    status = local.status?.takeIf { it.isNotBlank() } ?: remote.status,
+    mode = local.mode ?: remote.mode,
+    note = local.note.ifBlank { remote.note },
+    detections = local.detections ?: remote.detections,
+    coverage = local.coverage ?: remote.coverage,
+    hasPhoto = local.hasPhoto || remote.hasPhoto,
+    photoPath = local.photoPath?.takeIf { it.isNotBlank() } ?: remote.photoPath,
+    workerId = local.workerId?.takeIf { it.isNotBlank() } ?: remote.workerId,
+    schemaVersion = local.schemaVersion?.takeIf { it.isNotBlank() } ?: remote.schemaVersion,
+    modelVersion = local.modelVersion?.takeIf { it.isNotBlank() } ?: remote.modelVersion,
+    appVersion = local.appVersion?.takeIf { it.isNotBlank() } ?: remote.appVersion,
+    recommendation = local.recommendation?.takeIf { it.isNotBlank() } ?: remote.recommendation,
+    syncState = local.syncState,
+    lastError = local.lastError,
+)
+
+private fun parseLocalSyncState(raw: String?): RecordSyncState = when (raw?.trim()?.lowercase()) {
+    "failed" -> RecordSyncState.Failed
+    "synced" -> RecordSyncState.Synced
+    else -> RecordSyncState.Pending
 }
 
 private val recordComparator: Comparator<ScanRecord> =

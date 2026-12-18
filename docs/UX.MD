@@ -25,7 +25,16 @@ Result  ────────┤ verdict + severity chip + 3 tiles + recommen
 
 Rules that keep it at three taps:
 
-- The mode chosen on Home is carried into Camera. No mode picker inside Camera.
+- Home's "Scan canal" opens the Scan tab, which is camera-first: the preview is visible
+  immediately with an overlaid "Scan mode" (Damage/Waste) and "Assigned task" selection
+  panel that stays open until an assigned task is picked from the task dialog (or "Done"
+  is tapped); after selection the panel closes and a settings icon at the top-right
+  reopens it, and the shutter stays disabled (hint "Select an assigned task to start
+  scanning", or "Confirm your selection to enable the camera" while the panel is open)
+  until a task is selected and the panel is closed. Assignment Detail's "Start scan" opens
+  the camera directly with its assignment already selected.
+- The mode chosen on Home or in the Scan overlay is carried into the camera banner and
+  Result. No mode picker inside the camera itself beyond the Scan-tab overlay.
 - The note is optional and never blocks Save. Save is enabled the moment the verdict
   renders.
 - No confirmation dialogue after Save. The record row appears on Home with `pending`.

@@ -67,6 +67,9 @@ interface LocalScanRecordDao {
     @Query("UPDATE scan_records SET syncState = :state, lastError = :lastError WHERE id = :id")
     suspend fun updateSyncState(id: String, state: String, lastError: String?)
 
+    @Query("UPDATE scan_records SET syncState = 'pending', lastError = NULL WHERE syncState = 'failed'")
+    suspend fun requeueFailed()
+
     @Query("UPDATE scan_records SET photoPath = NULL WHERE id = :id")
     suspend fun clearPhotoPath(id: String)
 }
@@ -186,6 +189,11 @@ class LocalRecordStore(context: Context) {
 
     suspend fun updateSyncState(id: String, state: String, lastError: String?) {
         dao.updateSyncState(id, state, lastError)
+    }
+
+    /** Moves previously `failed` rows back to `pending` so the next sync run retries them. */
+    suspend fun requeueFailed() {
+        dao.requeueFailed()
     }
 
     /**

@@ -82,6 +82,8 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.litert.runtime)
+    implementation(libs.mlkit.face.detection)
+    implementation(libs.mlkit.image.labeling)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

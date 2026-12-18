@@ -10,6 +10,7 @@ import com.wendev.canalguard.repository.RecordRepository
 import com.wendev.canalguard.repository.ScanRecord
 import com.wendev.canalguard.repository.SettingsRepository
 import com.wendev.canalguard.repository.WorkerAccessException
+import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.theme.CanalGuardThemeMode
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,9 @@ class AppViewModel(
 
     val alert: StateFlow<AppAlert?> = messenger.alert
 
+    private val _selectedMode = MutableStateFlow(DetectionMode.Damage)
+    val selectedMode: StateFlow<DetectionMode> = _selectedMode.asStateFlow()
+
     init {
         if (initialScreen is WorkerScreen.Loading) {
             viewModelScope.launch { restoreSession() }
@@ -72,6 +76,10 @@ class AppViewModel(
     }
 
     fun dismissAlert() = messenger.dismissAlert()
+
+    fun setSelectedMode(mode: DetectionMode) {
+        _selectedMode.value = mode
+    }
 
     override fun openSignIn(message: String?) {
         _screen.value = WorkerScreen.SignIn(message)
@@ -126,7 +134,7 @@ class AppViewModel(
     }
 
     override fun startScan(assignment: Assignment) {
-        _screen.value = WorkerScreen.Camera(assignment)
+        _screen.value = WorkerScreen.Camera(assignment, _selectedMode.value)
     }
 
     override fun completeCapture(assignment: Assignment, photoPath: String) {
@@ -134,11 +142,12 @@ class AppViewModel(
             assignment = assignment,
             inspectionId = UUID.randomUUID().toString(),
             photoPath = photoPath,
+            mode = _selectedMode.value,
         )
     }
 
     override fun retakeScan(assignment: Assignment) {
-        _screen.value = WorkerScreen.Camera(assignment)
+        _screen.value = WorkerScreen.Camera(assignment, _selectedMode.value)
     }
 
     override fun backToDetail(assignment: Assignment) {

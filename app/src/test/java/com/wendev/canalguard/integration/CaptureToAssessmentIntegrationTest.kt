@@ -3,16 +3,21 @@ package com.wendev.canalguard.integration
 import com.wendev.canalguard.assessment.AssessmentStatus
 import com.wendev.canalguard.assessment.DetectionAssessment
 import com.wendev.canalguard.assessment.MaintenanceAction
+import com.wendev.canalguard.features.result.AssessmentResultMapper
+import com.wendev.canalguard.features.result.DetectionCategory
 import com.wendev.canalguard.inference.ArgbImage
 import com.wendev.canalguard.inference.DetectorInference
 import com.wendev.canalguard.inference.DetectorModelInterpreter
 import com.wendev.canalguard.inference.DetectorTensorContract
 import com.wendev.canalguard.inference.ImagePreprocessor
 import com.wendev.canalguard.inference.InferenceModel
+import com.wendev.canalguard.inference.ModelAssets
 import com.wendev.canalguard.inference.ModelInterpreter
 import com.wendev.canalguard.inference.ModelInterpreterLoader
 import com.wendev.canalguard.inference.ModelLifecycle
 import com.wendev.canalguard.inference.PixelChannelOrder
+import com.wendev.canalguard.ui.components.DetectionMode
+import com.wendev.canalguard.ui.components.SeverityLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -192,6 +197,20 @@ class CaptureToAssessmentIntegrationTest {
             assessment.recommendation,
         )
         assertEquals("Possible visible structural damage detected.", assessment.message)
+
+        val uiResult = AssessmentResultMapper.toUiResult(
+            result = result,
+            model = InferenceModel.Damage,
+            modelVersion = ModelAssets.assetPath(InferenceModel.Damage),
+            appVersion = "1.0",
+        )
+        assertEquals("POSSIBLE_DAMAGE_DETECTED", uiResult.status)
+        assertEquals(SeverityLevel.Minor, uiResult.severity)
+        assertEquals(1, uiResult.detections)
+        assertEquals(expectedRatio.toFloat(), uiResult.coverage!!, 1e-6f)
+        assertEquals("STRUCTURAL_INSPECTION", uiResult.action)
+        assertEquals(listOf(DetectionCategory.Damage), uiResult.categories)
+        assertEquals(DetectionMode.Damage, uiResult.mode)
     }
 
     @Test
@@ -270,6 +289,20 @@ class CaptureToAssessmentIntegrationTest {
         assertEquals("Possible waste or vegetation detected.", assessment.message)
         assertTrue(assessment.cleaningAssessmentRecommended)
         assertFalse(assessment.inspectionRecommended)
+
+        val uiResult = AssessmentResultMapper.toUiResult(
+            result = result,
+            model = InferenceModel.Waste,
+            modelVersion = ModelAssets.assetPath(InferenceModel.Waste),
+            appVersion = "1.0",
+        )
+        assertEquals("POSSIBLE_WASTE_DETECTED", uiResult.status)
+        assertEquals(SeverityLevel.Minor, uiResult.severity)
+        assertEquals(1, uiResult.detections)
+        assertEquals(expectedRatio.toFloat(), uiResult.coverage!!, 1e-6f)
+        assertEquals("CLEANING_ASSESSMENT", uiResult.action)
+        assertEquals(listOf(DetectionCategory.Waste), uiResult.categories)
+        assertEquals(DetectionMode.Waste, uiResult.mode)
     }
 
     @Test

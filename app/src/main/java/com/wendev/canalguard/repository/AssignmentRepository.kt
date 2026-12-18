@@ -331,8 +331,12 @@ class AssignmentRepository(
         uid: String,
     ) {
         val inspectionRef = firestore.collection("inspections").document(record.id)
-        val existing = inspectionRef.get(Source.DEFAULT).await()
-        if (existing.exists()) return
+        val existing = try {
+            inspectionRef.get(Source.DEFAULT).await()
+        } catch (error: FirebaseFirestoreException) {
+            if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) null else throw error
+        }
+        if (existing?.exists() == true) return
 
         val taskRef = firestore.collection("investigations").document(record.assignmentId)
         val task = taskRef.get(Source.DEFAULT).await()
@@ -344,7 +348,7 @@ class AssignmentRepository(
             throw RecordSyncPermanentException("This assignment is no longer available.")
         }
         val status = task.getString("status")
-        if (status != "open" && status != "in_progress") {
+        if (!isSyncableTaskStatus(status)) {
             throw RecordSyncPermanentException("This assignment is no longer available.")
         }
         if (task.getString("location_id") != record.locationId) {
@@ -360,34 +364,7 @@ class AssignmentRepository(
         }
 
         val submittedAt = Timestamp.now()
-        val fields = mutableMapOf<String, Any?>(
-            "worker_id" to uid,
-            "investigation_id" to record.assignmentId,
-            "location_id" to record.locationId,
-            "captured_at" to Timestamp(Date(record.createdAtMillis)),
-            "worker_note" to record.note.trim().ifBlank { null },
-            // The inspection doc only exists in Firestore once uploaded.
-            "sync_state" to "synced",
-            "has_photo" to (record.photoPath != null),
-        )
-        record.canalId?.takeIf { it.isNotBlank() }?.let { fields["canal_id"] = it }
-        record.canalName?.takeIf { it.isNotBlank() }?.let { fields["canal_name"] = it }
-        record.locationName?.takeIf { it.isNotBlank() }?.let { fields["location_name"] = it }
-
-        val assessment = mutableMapOf<String, Any?>()
-        record.severity?.takeIf { it.isNotBlank() }?.let { assessment["severity"] = it.lowercase() }
-        record.status?.takeIf { it.isNotBlank() }?.let { assessment["status"] = it }
-        record.recommendation?.takeIf { it.isNotBlank() }?.let { assessment["recommendation"] = it }
-        record.detections?.let { assessment["detections"] = it }
-        record.coverage?.let { assessment["coverage_ratio"] = it }
-        if (assessment.isNotEmpty()) fields["assessment"] = assessment
-
-        record.mode?.takeIf { it.isNotBlank() }?.let { fields["mode"] = it.lowercase() }
-        record.schemaVersion?.takeIf { it.isNotBlank() }?.let { fields["schema_version"] = it }
-        record.modelVersion?.takeIf { it.isNotBlank() }?.let { fields["model_version"] = it }
-        record.appVersion?.takeIf { it.isNotBlank() }?.let { fields["app_version"] = it }
-        record.feedbackScore?.let { fields["feedback_score"] = it }
-        record.feedbackComment?.takeIf { it.isNotBlank() }?.let { fields["feedback_comment"] = it }
+        val fields = buildInspectionFields(record, uid)
 
         firestore.runBatch { batch ->
             batch.set(inspectionRef, fields)
@@ -401,6 +378,54 @@ class AssignmentRepository(
             )
         }.await()
     }
+}
+
+/**
+ * Task statuses that can still accept an inspection. `submitted` stays accepted so a
+ * worker can add repeated scans to the same assignment; each upload refreshes the task's
+ * `last_inspection_id` / `worker_submitted_at` while keeping it submitted.
+ */
+internal fun isSyncableTaskStatus(status: String?): Boolean =
+    status == "open" || status == "in_progress" || status == "submitted"
+
+/**
+ * Builds the Firestore `inspections/{id}` payload for a locally saved scan record.
+ * Photo paths/URIs/bytes and raw detection boxes are intentionally never included;
+ * only the `has_photo` boolean leaves the device.
+ */
+internal fun buildInspectionFields(
+    record: LocalScanRecordEntity,
+    uid: String,
+): Map<String, Any?> {
+    val fields = mutableMapOf<String, Any?>(
+        "worker_id" to uid,
+        "investigation_id" to record.assignmentId,
+        "location_id" to record.locationId,
+        "captured_at" to Timestamp(Date(record.createdAtMillis)),
+        "worker_note" to record.note.trim().ifBlank { null },
+        // The inspection doc only exists in Firestore once uploaded.
+        "sync_state" to "synced",
+        "has_photo" to (record.photoPath != null),
+    )
+    record.canalId?.takeIf { it.isNotBlank() }?.let { fields["canal_id"] = it }
+    record.canalName?.takeIf { it.isNotBlank() }?.let { fields["canal_name"] = it }
+    record.locationName?.takeIf { it.isNotBlank() }?.let { fields["location_name"] = it }
+
+    val assessment = mutableMapOf<String, Any?>()
+    record.severity?.takeIf { it.isNotBlank() }?.let { assessment["severity"] = it.lowercase() }
+    record.status?.takeIf { it.isNotBlank() }?.let { assessment["status"] = it }
+    record.recommendation?.takeIf { it.isNotBlank() }?.let { assessment["recommendation"] = it }
+    record.detections?.let { assessment["detections"] = it }
+    record.coverage?.let { assessment["coverage_ratio"] = it }
+    if (assessment.isNotEmpty()) fields["assessment"] = assessment
+
+    record.mode?.takeIf { it.isNotBlank() }?.let { fields["mode"] = it.lowercase() }
+    record.schemaVersion?.takeIf { it.isNotBlank() }?.let { fields["schema_version"] = it }
+    record.modelVersion?.takeIf { it.isNotBlank() }?.let { fields["model_version"] = it }
+    record.appVersion?.takeIf { it.isNotBlank() }?.let { fields["app_version"] = it }
+    record.feedbackScore?.let { fields["feedback_score"] = it }
+    record.feedbackComment?.takeIf { it.isNotBlank() }?.let { fields["feedback_comment"] = it }
+    return fields
 }
 
 fun Assignment.toCacheEntity(workerUid: String, cachedAtMillis: Long): CachedAssignmentEntity =

@@ -78,6 +78,10 @@ public fun CameraScreen(
     onCancel: () -> Unit,
     onPhotoCaptured: (String) -> Unit,
     modifier: Modifier = Modifier,
+    mode: DetectionMode = DetectionMode.Damage,
+    captureEnabled: Boolean = true,
+    captureDisabledHint: String? = null,
+    selectionOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -126,6 +130,10 @@ public fun CameraScreen(
             onCancel = onCancel,
             onPhotoCaptured = onPhotoCaptured,
             modifier = modifier,
+            mode = mode,
+            captureEnabled = captureEnabled,
+            captureDisabledHint = captureDisabledHint,
+            selectionOverlay = selectionOverlay,
         )
         CameraPermissionStage.PermissionDenied -> CameraPermissionContent(
             onCancel = onCancel,
@@ -162,6 +170,9 @@ private fun CameraCaptureContent(
     onPhotoCaptured: (String) -> Unit,
     modifier: Modifier = Modifier,
     mode: DetectionMode = DetectionMode.Damage,
+    captureEnabled: Boolean = true,
+    captureDisabledHint: String? = null,
+    selectionOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -306,7 +317,7 @@ private fun CameraCaptureContent(
 
     val capture: () -> Unit = {
         val captureUseCase = imageCapture
-        if (captureUseCase != null && !isCapturing && !cameraError && capturedPath == null) {
+        if (captureEnabled && captureUseCase != null && !isCapturing && !cameraError && capturedPath == null) {
             isCapturing = true
             showHint(null)
             val started = runCatching {
@@ -350,6 +361,12 @@ private fun CameraCaptureContent(
         retryKey += 1
     }
 
+    val effectiveHint = inlineHint ?: if (!captureEnabled && captureDisabledHint != null) {
+        captureDisabledHint
+    } else {
+        framingHint
+    }
+
     if (cameraError) {
         CameraUnavailableContent(
             onCancel = onCancel,
@@ -359,14 +376,15 @@ private fun CameraCaptureContent(
     } else {
         CameraPreviewContent(
             mode = mode,
-            inlineHint = inlineHint ?: framingHint,
+            inlineHint = effectiveHint,
             torchOn = torchOn,
             showTorch = hasFlashUnit,
-            shutterEnabled = cameraReady && !isCapturing && capturedPath == null,
+            shutterEnabled = captureEnabled && cameraReady && !isCapturing && capturedPath == null,
             onCancel = onCancel,
             onToggleTorch = toggleTorch,
             onCapture = capture,
             modifier = modifier,
+            selectionOverlay = selectionOverlay,
             preview = {
                 AndroidView(
                     factory = { viewContext ->
@@ -420,6 +438,7 @@ internal fun CameraPreviewContent(
     onCapture: () -> Unit,
     modifier: Modifier = Modifier,
     mode: DetectionMode = DetectionMode.Damage,
+    selectionOverlay: (@Composable BoxScope.() -> Unit)? = null,
     preview: @Composable BoxScope.() -> Unit,
 ) {
     val colors = MaterialTheme.canalGuardColors
@@ -485,6 +504,7 @@ internal fun CameraPreviewContent(
                 enabled = shutterEnabled,
             )
         }
+        selectionOverlay?.invoke(this)
     }
 }
 

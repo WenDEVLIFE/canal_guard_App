@@ -186,6 +186,7 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                         },
                     )
                     val state by vm.uiState.collectAsStateWithLifecycle()
+                    val selectedMode by appViewModel.selectedMode.collectAsStateWithLifecycle()
                     WorkerDashboardScreen(
                         profile = state.profile,
                         isProfileLoading = state.isLoadingProfile,
@@ -196,6 +197,8 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                         onScan = vm::openScan,
                         onViewAssignments = vm::openAssignments,
                         onOpenAssignment = vm::openAssignment,
+                        selectedMode = selectedMode,
+                        onModeChange = appViewModel::setSelectedMode,
                         modifier = Modifier.padding(padding),
                     )
                 }
@@ -228,9 +231,14 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                         },
                     )
                     val state by vm.uiState.collectAsStateWithLifecycle()
+                    val selectedMode by appViewModel.selectedMode.collectAsStateWithLifecycle()
                     ScanEntryScreen(
                         assignments = state.assignments,
-                        onStartScan = vm::startScan,
+                        selectedAssignment = state.selectedAssignment,
+                        onSelectAssignment = vm::selectAssignment,
+                        selectedMode = selectedMode,
+                        onModeChange = appViewModel::setSelectedMode,
+                        onPhotoCaptured = vm::onPhotoCaptured,
                         onGoToAssignments = vm::goToAssignments,
                         modifier = Modifier.padding(padding),
                     )
@@ -382,6 +390,7 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                         },
                     )
                     CameraScreen(
+                        mode = current.mode,
                         onCancel = vm::cancel,
                         onPhotoCaptured = vm::onPhotoCaptured,
                         modifier = Modifier.padding(padding),
@@ -397,6 +406,9 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                                 recordRepository = container.recordRepository,
                                 navigator = appViewModel,
                                 messenger = container.messenger,
+                                scanSubjectGuard = container.scanSubjectGuard,
+                                detectorInference = container.detectorInference,
+                                mode = current.mode,
                             )
                         },
                     )
@@ -405,6 +417,7 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                         assignment = current.assignment,
                         photoPath = current.photoPath,
                         assessment = state.assessment,
+                        boxes = state.boxes,
                         isAssessing = state.isAssessing,
                         assessmentError = state.assessmentError,
                         note = state.note,

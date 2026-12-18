@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class DetectionAssessmentTest {
@@ -205,45 +206,34 @@ class DetectionAssessmentTest {
     }
 
     @Test
-    fun unknownClassIds_fallThroughAsUnrecognizedDetections() {
-        val damageResult = DetectionAssessment.assess(
-            model = InferenceModel.Damage,
-            detections = listOf(
-                detection(cx = 100f, cy = 100f, width = 100f, height = 100f, confidence = 0.9f, classId = 2)
-            ),
-            sourceWidth = 1000,
-            sourceHeight = 1000,
-        )
+    fun unknownClassIds_areBlockedBySubjectAllowlist() {
+        try {
+            DetectionAssessment.assess(
+                model = InferenceModel.Damage,
+                detections = listOf(
+                    detection(cx = 100f, cy = 100f, width = 100f, height = 100f, confidence = 0.9f, classId = 2)
+                ),
+                sourceWidth = 1000,
+                sourceHeight = 1000,
+            )
+            fail("Expected NonTargetSubjectException for unknown Damage classId 2")
+        } catch (error: NonTargetSubjectException) {
+            assertEquals(listOf("damage_2"), error.blockedClasses)
+        }
 
-        assertEquals("damage_2", damageResult.coverage.perClass.getValue(2).className)
-        assertEquals(AssessmentStatus.UNRECOGNIZED_DETECTIONS, damageResult.assessment.status)
-        assertEquals(
-            listOf(MaintenanceAction.MANUAL_REVIEW),
-            damageResult.assessment.recommendedActions,
-        )
-        assertEquals(listOf("damage_2"), damageResult.assessment.unrecognizedClasses)
-        assertEquals(1, damageResult.assessment.totalDetections)
-        assertEquals(0, damageResult.assessment.recognizedDetections)
-        assertEquals(1, damageResult.assessment.unrecognizedDetections)
-        assertTrue(damageResult.assessment.classCounts.isEmpty())
-        assertTrue(damageResult.assessment.inspectionRecommended)
-
-        val wasteResult = DetectionAssessment.assess(
-            model = InferenceModel.Waste,
-            detections = listOf(
-                detection(cx = 100f, cy = 100f, width = 100f, height = 100f, confidence = 0.9f, classId = 1)
-            ),
-            sourceWidth = 1000,
-            sourceHeight = 1000,
-        )
-
-        assertEquals("waste_1", wasteResult.coverage.perClass.getValue(1).className)
-        assertEquals(AssessmentStatus.UNRECOGNIZED_DETECTIONS, wasteResult.assessment.status)
-        assertEquals(
-            listOf(MaintenanceAction.MANUAL_REVIEW),
-            wasteResult.assessment.recommendedActions,
-        )
-        assertEquals(listOf("waste_1"), wasteResult.assessment.unrecognizedClasses)
+        try {
+            DetectionAssessment.assess(
+                model = InferenceModel.Waste,
+                detections = listOf(
+                    detection(cx = 100f, cy = 100f, width = 100f, height = 100f, confidence = 0.9f, classId = 1)
+                ),
+                sourceWidth = 1000,
+                sourceHeight = 1000,
+            )
+            fail("Expected NonTargetSubjectException for unknown Waste classId 1")
+        } catch (error: NonTargetSubjectException) {
+            assertEquals(listOf("waste_1"), error.blockedClasses)
+        }
     }
 
     @Test

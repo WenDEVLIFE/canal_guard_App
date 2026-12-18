@@ -16,9 +16,10 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Drains the local pending `scan_records` queue in batches of [BATCH_SIZE] whenever the
- * device has network connectivity. Transient failures return [Result.retry] so WorkManager
- * backs off and retries; permanently rejected records are marked `failed` with their error
- * while the rest of the queue continues.
+ * device has network connectivity. Previously `failed` rows are requeued once at the start
+ * of each worker run so they are retried; transient failures return [Result.retry] so
+ * WorkManager backs off and retries, while permanently rejected records are marked `failed`
+ * with their error while the rest of the queue continues.
  */
 class RecordSyncWorker(
     appContext: Context,
@@ -31,6 +32,12 @@ class RecordSyncWorker(
         val user = FirebaseAuth.getInstance().currentUser ?: return Result.success()
         if (user.uid.isBlank()) return Result.success()
         val recordRepository = container.recordRepository
+
+        try {
+            recordRepository.requeueFailed()
+        } catch (_: Exception) {
+            return Result.retry()
+        }
 
         while (true) {
             val batch = try {

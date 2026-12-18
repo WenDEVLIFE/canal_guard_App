@@ -25,3 +25,14 @@ data class AssessmentResult(
     val modelVersion: String? = null,
     val appVersion: String? = null,
 )
+
+/**
+ * Normalized (0..1) detection box in source-photo space for UI overlays only;
+ * never persisted or synced.
+ */
+data class DetectionOverlay(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+)

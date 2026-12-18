@@ -13,7 +13,11 @@ import kotlinx.coroutines.launch
 
 data class ScanEntryUiState(
     val assignments: List<Assignment> = emptyList(),
-)
+    val selectedAssignmentId: String? = null,
+) {
+    val selectedAssignment: Assignment?
+        get() = assignments.firstOrNull { it.id == selectedAssignmentId }
+}
 
 class ScanEntryViewModel(
     private val assignmentRepository: AssignmentRepository?,
@@ -33,7 +37,14 @@ class ScanEntryViewModel(
         }
     }
 
-    fun startScan(assignment: Assignment) = navigator.startScan(assignment)
+    fun selectAssignment(assignment: Assignment) {
+        _uiState.update { it.copy(selectedAssignmentId = assignment.id) }
+    }
+
+    fun onPhotoCaptured(photoPath: String) {
+        val assignment = _uiState.value.selectedAssignment ?: return
+        navigator.completeCapture(assignment, photoPath)
+    }
 
     fun goToAssignments() = navigator.openAssignments()
 }
