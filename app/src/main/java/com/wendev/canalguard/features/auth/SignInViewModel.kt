@@ -3,6 +3,7 @@ package com.wendev.canalguard.features.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wendev.canalguard.repository.AssignmentRepository
+import com.wendev.canalguard.repository.NetworkStatusRepository
 import com.wendev.canalguard.repository.RecordRepository
 import com.wendev.canalguard.repository.WorkerAccessException
 import com.wendev.canalguard.worker.AppNavigator
@@ -17,18 +18,24 @@ data class SignInUiState(
     val isSigningIn: Boolean = false,
     val message: String? = null,
     val configured: Boolean = false,
+    val showOfflineBanner: Boolean = false,
 )
 
 class SignInViewModel(
     private val configured: Boolean,
     private val assignmentRepository: AssignmentRepository?,
     private val recordRepository: RecordRepository,
+    private val networkStatusRepository: NetworkStatusRepository,
     private val navigator: AppNavigator,
     private val messenger: AppUiMessenger,
     initialMessage: String?,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
-        SignInUiState(message = initialMessage, configured = configured),
+        SignInUiState(
+            message = initialMessage,
+            configured = configured,
+            showOfflineBanner = configured && !networkStatusRepository.isOnline(),
+        ),
     )
     val uiState: StateFlow<SignInUiState> = _uiState.asStateFlow()
 
@@ -38,7 +45,16 @@ class SignInViewModel(
         if (trimmedEmail.isBlank() || password.isBlank()) return
         val repo = assignmentRepository ?: return
 
-        _uiState.update { it.copy(isSigningIn = true, message = null) }
+        val online = networkStatusRepository.isOnline()
+        _uiState.update {
+            it.copy(
+                showOfflineBanner = configured && !online,
+                message = null,
+            )
+        }
+        if (!online) return
+
+        _uiState.update { it.copy(isSigningIn = true, message = null, showOfflineBanner = false) }
         viewModelScope.launch {
             try {
                 repo.signIn(trimmedEmail, password)
@@ -48,9 +64,11 @@ class SignInViewModel(
                 }
                 return@launch
             } catch (_: Exception) {
+                val offline = configured && !networkStatusRepository.isOnline()
                 _uiState.update {
                     it.copy(
                         isSigningIn = false,
+                        showOfflineBanner = offline,
                         message = "Could not sign in. Check your connection and credentials.",
                     )
                 }

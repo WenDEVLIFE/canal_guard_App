@@ -7,7 +7,9 @@ import com.wendev.canalguard.features.records.AssignmentCacheStore
 import com.wendev.canalguard.features.records.LocalPhotoStore
 import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.firebase.FirebaseConfig
+import com.wendev.canalguard.repository.AndroidNetworkStatusRepository
 import com.wendev.canalguard.repository.AssignmentRepository
+import com.wendev.canalguard.repository.NetworkStatusRepository
 import com.wendev.canalguard.repository.RecordRepository
 import com.wendev.canalguard.repository.SettingsRepository
 import com.wendev.canalguard.ui.theme.ThemePreferences
@@ -23,6 +25,7 @@ class AppContainer(context: Context) {
     val configured: Boolean = FirebaseConfig.initialize(appContext)
     val messenger = AppUiMessenger()
     val settingsRepository: SettingsRepository
+    val networkStatusRepository: NetworkStatusRepository = AndroidNetworkStatusRepository(appContext)
     val assignmentRepository: AssignmentRepository?
     val recordRepository: RecordRepository
 

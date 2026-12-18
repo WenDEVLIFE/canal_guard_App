@@ -158,6 +158,7 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                                 configured = appViewModel.configured,
                                 assignmentRepository = container.assignmentRepository,
                                 recordRepository = container.recordRepository,
+                                networkStatusRepository = container.networkStatusRepository,
                                 navigator = appViewModel,
                                 messenger = container.messenger,
                                 initialMessage = current.message,
@@ -171,6 +172,7 @@ private fun WorkerApp(appViewModel: AppViewModel, container: AppContainer) {
                         onSignIn = vm::signIn,
                         modifier = Modifier.padding(padding),
                         isLoading = state.isSigningIn,
+                        showOfflineBanner = state.showOfflineBanner,
                     )
                 }
                 is WorkerScreen.Dashboard -> RouteViewModelScope(current) {
