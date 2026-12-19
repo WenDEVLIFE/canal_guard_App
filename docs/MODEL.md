@@ -133,10 +133,13 @@ and animals are never assessed or saved.
   severity level, verdict, detections, coverage ratio, verbatim recommendation/actions,
   categories, mode, and schema/model/app versions) shown by `ResultScreen`. On the same
   Default pass, `DetectionOverlayMapper.toOverlays` applies the same target-class allowlist
-  and converts source-photo pixel boxes to clamped 0..1 `DetectionOverlay`s kept UI-only in
-  `ResultUiState.boxes`; `ResultScreen` draws them over the photo in a clipped
-  `Canvas(Modifier.matchParentSize())` as 2dp severity-colour strokes with a 1dp `surface`
-  halo, mapped through `ContentScale.Crop` (no labels, no confidence numbers). Home's and
+  and converts source-photo pixel boxes to clamped 0..1 `DetectionOverlay`s held in
+  `ResultUiState.boxes`; the shared `DetectionBoxOverlay` draws them over the photo in a
+  clipped `Canvas(Modifier.matchParentSize())` as 2dp severity-colour strokes with a 4dp
+  `surface` halo, mapped through `ContentScale.Crop` (no labels, no confidence numbers).
+  On Save the boxes are encoded by `DetectionOverlayCodec` into Room
+  `scan_records.detectionBoxes` (schema v3, `MIGRATION_2_3`) and redrawn on Record detail
+  after Save/restart; they remain local-only and are never uploaded or synced to Firestore. Home's and
   the Scan entry page's `CanalGuardModeSegmentedControl` select Damage/Waste (session-only,
   shared through `AppViewModel.selectedMode` and carried through `WorkerScreen.Camera`/
   `Result`; `CameraScreen` shows the matching banner). A
@@ -150,8 +153,9 @@ and animals are never assessed or saved.
   best-effort, so the direct Firestore `inspections/{id}` write carries the full assessment
   map (`severity` lowercase, `status`, `recommendation`, `detections`, `coverage_ratio`),
   `mode` (lowercase), feedback, schema/model/app versions, and `has_photo` for both Damage
-  and Waste; raw detection boxes, photo paths/URIs, and photo bytes are never persisted to
-  Firestore. `RecordRepository.loadRecords()` merges Room `scan_records` with Firestore
+  and Waste; normalized detection boxes are persisted only in local Room
+  (`scan_records.detectionBoxes`) and neither boxes (raw or normalized), photo paths/URIs,
+  nor photo bytes are ever persisted to Firestore. `RecordRepository.loadRecords()` merges Room `scan_records` with Firestore
   `inspections`, so saved/pending/failed/offline local records (including local photo paths)
   appear alongside remote records.
 - **Output-class allowlist**: `DetectionAssessment.assess` maps every raw detection via
@@ -194,9 +198,11 @@ and animals are never assessed or saved.
 | `app/src/main/java/com/wendev/canalguard/security/MlKitScanSubjectGuard.kt` | Bundled ML Kit face detection + image labeling subject guard |
 | `app/src/main/java/com/wendev/canalguard/di/AppContainer.kt` | Composition root; owns the single `ModelLifecycle` + `DetectorInference` and subject guard |
 | `app/src/main/java/com/wendev/canalguard/features/result/AssessmentResultMapper.kt` | Pure mapper from `DetectionAssessmentResult` to UI `AssessmentResult` |
-| `app/src/main/java/com/wendev/canalguard/features/result/DetectionOverlayMapper.kt` | Pure mapper from allowed inference `Detection`s to UI-only normalized `DetectionOverlay`s |
+| `app/src/main/java/com/wendev/canalguard/features/result/DetectionOverlayMapper.kt` | Pure mapper from allowed inference `Detection`s to normalized `DetectionOverlay`s |
+| `app/src/main/java/com/wendev/canalguard/features/result/DetectionOverlayCodec.kt` | Local-only compact text encode/decode for normalized boxes persisted in Room `scan_records.detectionBoxes` |
+| `app/src/main/java/com/wendev/canalguard/features/result/DetectionBoxOverlay.kt` | Shared Canvas overlay drawing normalized boxes with severity stroke + surface halo for Result and Record detail |
 | `app/src/main/java/com/wendev/canalguard/features/result/CoverageFormat.kt` | Shared coverage percentage display and TalkBack formatting (`<0.1%`, one decimal under 10%, whole percent above) |
-| `app/src/main/java/com/wendev/canalguard/features/result/ResultViewModel.kt` | Runs guard → sampled decode → preprocess → detect → map UI result + UI-only overlays → assess for live Results |
+| `app/src/main/java/com/wendev/canalguard/features/result/ResultViewModel.kt` | Runs guard → sampled decode → preprocess → detect → map UI result + overlays → assess for live Results; passes boxes to SaveResultRequest |
 
 > **Implementation note (2026-12-18):** live Result wiring is complete:
 > `AppContainer` owns `ModelLifecycle(LiteRTModelLoader)` + `DetectorInference`;
@@ -206,10 +212,12 @@ and animals are never assessed or saved.
 > `CanalGuardModeSegmentedControl` selects Damage/Waste (session-only) and carries it
 > through `WorkerScreen.Camera`/`Result`. Model lifecycle failures show "Scanner unavailable
 > — contact your supervisor." and generic failures show "Scan did not complete — retake",
-> both disabling Save. Detection boxes are drawn over the Result photo as 2dp
-> severity-colour strokes with a 1dp `surface` halo from UI-only normalized
-> `DetectionOverlay`s (no labels/confidence numbers; never persisted or synced), and small
-> nonzero coverage is formatted precisely via `CoverageFormat`. `AssessmentResultMapperTest`
+> both disabling Save. Detection boxes are drawn over the Result and Record detail photos
+> by the shared `DetectionBoxOverlay` as 2dp severity-colour strokes with a 4dp `surface`
+> halo from normalized `DetectionOverlay`s (no labels/confidence numbers). Boxes are
+> persisted locally in Room `scan_records.detectionBoxes` (DB v3, `MIGRATION_2_3`) via
+> `DetectionOverlayCodec` and never uploaded/synced to Firestore. Small nonzero coverage is
+> formatted precisely via `CoverageFormat`. `AssessmentResultMapperTest`
 > (9), `CoverageFormatTest` (5), and `DetectionOverlayMapperTest` (9) cover the pure
 > mappers/formatters (209 JVM tests total).
 

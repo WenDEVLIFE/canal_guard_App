@@ -63,7 +63,7 @@ app/src/main/java/com/wendev/canalguard/
 
 **Repository/DI refactor (2026-12-18)**: `di/AppContainer` is the composition root: it initializes Firebase, builds `ThemePreferences`, `AssignmentCacheStore`, `LocalRecordStore`, `LocalPhotoStore`, and constructs the repositories once. `AssignmentRepository` owns assignments, profile, auth/session, password change, and inspection writes; `RecordRepository` owns all local scan-record and photo access (`loadRecords`, `overlayLocalPhoto`, `deleteLocalPhoto`, `discardPendingCapture`, `pendingRecords`, `updateSyncState`, `requeueFailed`, `requestSync`, local-first `saveResult`); `SettingsRepository` wraps `ThemePreferences`; `NetworkStatusRepository` (`AndroidNetworkStatusRepository`) wraps `ConnectivityManager` internet-capability checks for the sign-in offline banner. ViewModels, composables, `MainActivity`, and `RecordSyncWorker` never call Room DAOs/stores, `ThemePreferences`, or Firestore directly (only `RecordSyncWorker` keeps the `FirebaseAuth.currentUser` check). Each screen route (other than the inline `Loading` spinner) has its own ViewModel class created in a route-scoped `ViewModelStoreOwner` in `MainActivity` and receives an `AppNavigator` implemented by `AppViewModel`. Route scoping clears screen state on navigation/re-entry (e.g. Records reloads and resets its filter). Behavior adjustments: generic session-restore failures now land on `SignIn("Could not restore your session. Sign in again.")` after the repository signs out instead of falling back to Dashboard; sign-in assignment-load failures use Dashboard's own "Could not load assignments. Try again." message; the "Photo deleted from this device…" message is no longer emitted because `RecordDetailScreen` never displayed it.
 
-Planned modules (not yet implemented): `capture/` (CameraX), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue). The `inference/` package implements the model lifecycle state machine, LiteRT loader/asset contract, verified tensor shapes (`DetectorTensorContract.kt`), pure-Kotlin preprocessing/letterbox (`ColorConverter.kt`, `Letterbox.kt`, `ImagePreprocessor.kt`), and detection decoding/NMS/inference (`Detection.kt`, `DetectionDecoder.kt`, `Nms.kt`, `DetectorInference.kt`). The `assessment/` package now implements the Kotlin port of the Python engine: `AssessmentModels.kt` (status/action/mode/result/severity/coverage models), `ConditionAssessment.kt` (verbatim port of `condition_assessment.py`), `SeverityClassifier.kt` (verbatim port of `severity.py`), `CoverageCalculator.kt` (verbatim port of `coverage.py`), and `DetectionAssessment.kt` (maps inference `Detection` output to coverage + assessment and enforces the subject output-class allowlist). The `security/` package holds the AI subject safety guard: `AiSubjectPolicy` (pure-Kotlin face/person + animal label tokens and target-only detection-class allowlist), `ScanSubjectGuard` (guard interface/result), and `MlKitScanSubjectGuard` (bundled on-device ML Kit face detection + image labeling, fail-closed, no recognition/identity/storage/upload). **Live assessment wiring (2026-12-18)**: `AppContainer` owns the single-resident `ModelLifecycle(LiteRTModelLoader(appContext))` and `DetectorInference(modelLifecycle)`; `ResultViewModel` runs subject guard → sampled JPEG decode (max side ~1024 px, IO) → `ImagePreprocessor` (RGB, Default) → `DetectorInference.detect(InferenceModel)` → `DetectionAssessment.assess` → `AssessmentResultMapper` → `ResultScreen`. Home's and the Scan tab's `CanalGuardModeSegmentedControl` select Damage/Waste (session-only, shared via `AppViewModel.selectedMode`) and carry it through the camera/`Result` flow; the Scan tab opens the camera immediately with an overlaid mode/task selection panel that auto-closes once an assigned task is selected (a settings icon reopens it; "Done" closes it) and the shutter gated until a task is selected and the panel is closed, `CameraScreen` shows the matching banner, and `ResultViewModel` selects the matching `InferenceModel`. Guard-blocked/unverifiable photos keep their refusal copy; `ModelLifecycleException` shows "Scanner unavailable — contact your supervisor." and other failures (missing/unreadable photo, inference/assessment) show "Scan did not complete — retake", with Save disabled and no fabricated assessment. 2dp severity box overlays are drawn over the Result photo from UI-only normalized `DetectionOverlay`s (`DetectionOverlayMapper` + `ResultScreen` Canvas; never persisted or synced).
+Planned modules (not yet implemented): `capture/` (CameraX), `result/` (result screen, note sheet), `records/` (Room records), `sync/` (WorkManager queue). The `inference/` package implements the model lifecycle state machine, LiteRT loader/asset contract, verified tensor shapes (`DetectorTensorContract.kt`), pure-Kotlin preprocessing/letterbox (`ColorConverter.kt`, `Letterbox.kt`, `ImagePreprocessor.kt`), and detection decoding/NMS/inference (`Detection.kt`, `DetectionDecoder.kt`, `Nms.kt`, `DetectorInference.kt`). The `assessment/` package now implements the Kotlin port of the Python engine: `AssessmentModels.kt` (status/action/mode/result/severity/coverage models), `ConditionAssessment.kt` (verbatim port of `condition_assessment.py`), `SeverityClassifier.kt` (verbatim port of `severity.py`), `CoverageCalculator.kt` (verbatim port of `coverage.py`), and `DetectionAssessment.kt` (maps inference `Detection` output to coverage + assessment and enforces the subject output-class allowlist). The `security/` package holds the AI subject safety guard: `AiSubjectPolicy` (pure-Kotlin face/person + animal label tokens and target-only detection-class allowlist), `ScanSubjectGuard` (guard interface/result), and `MlKitScanSubjectGuard` (bundled on-device ML Kit face detection + image labeling, fail-closed, no recognition/identity/storage/upload). **Live assessment wiring (2026-12-18)**: `AppContainer` owns the single-resident `ModelLifecycle(LiteRTModelLoader(appContext))` and `DetectorInference(modelLifecycle)`; `ResultViewModel` runs subject guard → sampled JPEG decode (max side ~1024 px, IO) → `ImagePreprocessor` (RGB, Default) → `DetectorInference.detect(InferenceModel)` → `DetectionAssessment.assess` → `AssessmentResultMapper` → `ResultScreen`. Home's and the Scan tab's `CanalGuardModeSegmentedControl` select Damage/Waste (session-only, shared via `AppViewModel.selectedMode`) and carry it through the camera/`Result` flow; the Scan tab opens the camera immediately with an overlaid mode/task selection panel that auto-closes once an assigned task is selected (a settings icon reopens it; "Done" closes it) and the shutter gated until a task is selected and the panel is closed, `CameraScreen` shows the matching banner, and `ResultViewModel` selects the matching `InferenceModel`. Guard-blocked/unverifiable photos keep their refusal copy; `ModelLifecycleException` shows "Scanner unavailable — contact your supervisor." and other failures (missing/unreadable photo, inference/assessment) show "Scan did not complete — retake", with Save disabled and no fabricated assessment. 2dp severity box overlays are drawn over the Result photo and Record detail from normalized `DetectionOverlay`s via the shared `DetectionBoxOverlay` (`DetectionOverlayMapper`); boxes are persisted locally in Room `scan_records.detectionBoxes` (DB v3, `MIGRATION_2_3`) and never synced to Firestore.
 
 `assessment/` is a port, not a rewrite of the rules. Status, severity, action and
 recommendation text must match the Python engine verbatim, because the contract in
@@ -111,8 +111,8 @@ and throws `NonTargetSubjectException` when every raw detection is non-target, s
 classes never reach coverage, counts, or the rule engine.
 
 What syncs: the fields in `docs/INSPECTION_RECORD.md` §2, minus local-only fields
-(§7). What never syncs: the JPEG, the local URI, raw boxes, and GPS unless the worker
-granted location for that scan.
+(§7). What never syncs: the JPEG, the local URI, raw boxes, normalized `detectionBoxes`
+(local-only in Room `scan_records`), and GPS unless the worker granted location for that scan.
 
 Detection decoding and NMS are implemented in `inference/DetectorInference.kt`
 (`detect`), `inference/DetectionDecoder.kt`, and `inference/Nms.kt`: one
@@ -125,15 +125,19 @@ Python engine verbatim; `DetectionAssessment.assess` bridges inference boxes to
 coverage + assessment. Live wiring is implemented: `AppContainer` owns
 `ModelLifecycle(LiteRTModelLoader)` + `DetectorInference`; `ResultViewModel` runs
 subject guard → sampled JPEG decode → `ImagePreprocessor` (RGB) → `DetectorInference.detect`
-→ `DetectionOverlayMapper` (UI-only normalized boxes) → `DetectionAssessment.assess` →
+→ `DetectionOverlayMapper` (normalized boxes, persisted locally in Room) → `DetectionAssessment.assess` →
 `AssessmentResultMapper` → `ResultScreen`; Home's and the Scan tab's
 overlaid `CanalGuardModeSegmentedControl` select Damage/Waste (session-only, shared via
 `AppViewModel.selectedMode`) and carry it through the camera/`Result` flow (the Scan tab
 opens the camera immediately with mode + assigned-task selectors overlaid, shutter gated
 until an assigned task is selected).
-`ResultScreen` draws target-allowed boxes over the photo as 2dp severity-colour strokes
-with a 1dp `surface` halo (no labels/confidence numbers), mapped through
-`ContentScale.Crop`; overlays stay UI-only and are never persisted or synced. Model
+`ResultScreen` and Record detail draw target-allowed boxes over the photo through the shared
+`DetectionBoxOverlay` as 2dp severity-colour strokes with a 4dp `surface` halo (no
+labels/confidence numbers), mapped through `ContentScale.Crop`. Boxes are persisted locally
+in Room `scan_records.detectionBoxes` (compact `DetectionOverlayCodec` text; DB v3 with
+`MIGRATION_2_3`) so Record detail redraws them after Save/restart, and are never
+uploaded/synced to Firestore. Record detail also shows "Scan mode: Damage/Waste" near the
+verdict. Model
 lifecycle failures show "Scanner unavailable — contact your supervisor." and other
 failures show "Scan did not complete — retake", disabling Save and clearing boxes;
 coverage formatting via `CoverageFormat` shows small nonzero values as `<0.1%` or one
@@ -239,10 +243,11 @@ opens the camera immediately with mode + assigned-task selectors overlaid; the p
 auto-closes after task selection, a settings icon reopens it, and the shutter is gated
 until a task is selected with the panel closed). Model lifecycle failure shows "Scanner unavailable —
 contact your supervisor." and generic failures show "Scan did not complete — retake",
-both disabling Save. Allowed detections also produce UI-only normalized `DetectionOverlay`s
-(blocked classes excluded, no labels/confidence values, never persisted or synced) drawn
-by `ResultScreen` as 2dp severity-colour strokes with a 1dp `surface` halo mapped through
-`ContentScale.Crop`; error paths clear boxes and assessment. Shared `CoverageFormat`
+both disabling Save. Allowed detections also produce normalized `DetectionOverlay`s
+(blocked classes excluded, no labels/confidence values) saved locally in Room
+`scan_records.detectionBoxes` (DB v3, `MIGRATION_2_3`) and never synced, drawn by the shared
+`DetectionBoxOverlay` on Result and Record detail as 2dp severity-colour strokes with a 4dp
+`surface` halo mapped through `ContentScale.Crop`; error paths clear boxes and assessment. Shared `CoverageFormat`
 renders small nonzero coverage as `<0.1%` or one decimal below 10% (whole percent above)
 in Result and Record detail.
 
@@ -261,9 +266,10 @@ allowlist, reports `blockedDetections`/`blockedClasses`, throws
 `NonTargetSubjectException` when all raw detections are blocked, and excludes blocked
 boxes from coverage/counts. Covered by `AiSubjectPolicyTest` (6) and
 `DetectionAssessmentGuardTest` (6). Runtime ML Kit behavior on a device remains pending;
-the live inference pipeline is wired as described above, including UI-only normalized 2dp
-severity box overlays (`DetectionOverlayMapper`/`ResultScreen` Canvas) and precise coverage
-formatting (`CoverageFormat`); `AssessmentResultMapperTest` (9), `CoverageFormatTest` (5),
+the live inference pipeline is wired as described above, including local-only normalized
+2dp severity box overlays (`DetectionOverlayMapper`/`DetectionBoxOverlay`, persisted in
+Room `scan_records.detectionBoxes`, never synced; DB v3 + `MIGRATION_2_3`) and precise
+coverage formatting (`CoverageFormat`); `AssessmentResultMapperTest` (9), `CoverageFormatTest` (5),
 and `DetectionOverlayMapperTest` (9) cover the pure mappers/formatters (209 JVM tests total).
 
 ## 9. External dependencies

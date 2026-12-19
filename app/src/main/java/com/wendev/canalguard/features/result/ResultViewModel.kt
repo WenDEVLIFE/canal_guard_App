@@ -275,6 +275,7 @@ class ResultViewModel(
                     note = state.note.trim(),
                     feedbackScore = state.feedbackScore,
                     feedbackComment = state.feedbackComment.trim().ifBlank { null },
+                    boxes = state.boxes,
                 ),
             )
             when (outcome) {

@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.wendev.canalguard.features.result.DetectionBoxOverlay
 import com.wendev.canalguard.features.result.coverageContentDescription
 import com.wendev.canalguard.features.result.formatCoveragePercent
 import com.wendev.canalguard.repository.RecordSyncState
@@ -129,6 +130,12 @@ public fun RecordDetailScreen(
                         color = colors.inkMuted,
                     )
                 }
+                record.mode?.let { mode ->
+                    CanalGuardMetaText(
+                        text = "Scan mode: ${modeLabel(mode)}",
+                        color = colors.inkMuted,
+                    )
+                }
             }
 
             Row(
@@ -186,11 +193,6 @@ public fun RecordDetailScreen(
                 CanalGuardCaptionText(
                     text = "Canal ID: ${record.canalId.ifBlank { "—" }}",
                 )
-                record.mode?.let { mode ->
-                    CanalGuardCaptionText(
-                        text = "Scan mode: ${modeLabel(mode)}",
-                    )
-                }
                 CanalGuardCaptionText(
                     text = "Model version: ${record.modelVersion?.takeIf { it.isNotBlank() } ?: "—"}",
                 )
@@ -293,12 +295,23 @@ private fun RecordPhotoArea(
                 message = "Photo removed from this device.",
                 supporting = "The scan record is still saved.",
             )
-            bitmap != null -> Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = "Captured photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            bitmap != null -> Box(modifier = Modifier.fillMaxSize()) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Captured photo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (record.boxes.isNotEmpty()) {
+                    DetectionBoxOverlay(
+                        imageWidth = bitmap.width,
+                        imageHeight = bitmap.height,
+                        boxes = record.boxes,
+                        severity = record.severity,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
             photoPath != null -> RecordPhotoPlaceholder(
                 message = "Photo removed from this device.",
                 supporting = "The scan record is still saved.",

@@ -27,8 +27,10 @@ data class AssessmentResult(
 )
 
 /**
- * Normalized (0..1) detection box in source-photo space for UI overlays only;
- * never persisted or synced.
+ * Normalized (0..1) detection box in source-photo space. Boxes are persisted
+ * locally in Room with the scan record so Record detail can redraw them after
+ * Save/restart; they are never uploaded or synced to Firestore. Still no labels
+ * or confidence values.
  */
 data class DetectionOverlay(
     val left: Float,

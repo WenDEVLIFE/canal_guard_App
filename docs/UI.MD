@@ -234,8 +234,8 @@ area to 45% of the available viewport height: a full-width 16dp-radius (`CanalGu
 `BitmapFactory` call and displays the image with `ContentScale.Crop` and content description
 "Captured photo"; a missing path, missing file, or decode failure falls back to a neutral
 placeholder ("No photo captured." / "Photo preview unavailable on this device.") with no crash.
-When decoded boxes are present, the severity-coloured 2dp stroke / 1dp `surface` halo
-overlays below are drawn over the displayed photo.
+When decoded boxes are present, the severity-coloured 2dp stroke / `surface` halo
+overlays below are drawn over the displayed photo via the shared `DetectionBoxOverlay`.
 
 The scrollable body (16dp padding, 16dp spacing between blocks) then shows, in order:
 
@@ -282,8 +282,9 @@ A sticky bottom Save area (16dp padding) holds the 56dp primary "Save" button, d
 saving, while assessing, or after an assessment error. Save first copies the captured JPEG from
 `cacheDir` into app-private `filesDir/photos/<inspectionId>.jpg` via `LocalPhotoStore`
 (setting `photoPath` to its `file://` URI; the photo stays local only and is never uploaded),
-then upserts a `LocalScanRecordEntity` into the Room database `canalguard.db` (`scan_records`)
-with `syncState = "pending"`, then calls `AssignmentRepository.syncLocalRecord(finalRecord)`
+then upserts a `LocalScanRecordEntity` into the Room database `canalguard.db` (`scan_records`,
+Room schema v3) with `syncState = "pending"` and normalized `detectionBoxes` encoded as compact
+local-only text (`DetectionOverlayCodec`), then calls `AssignmentRepository.syncLocalRecord(finalRecord)`
 best-effort so the direct Firestore write includes the full assessment/mode/coverage/feedback/
 versions payload and the `has_photo` boolean for both Damage and Waste (never photo paths,
 URIs, bytes, or raw detection boxes). If photo storage fails the worker stays on Result with a
@@ -293,16 +294,20 @@ if only the remote call fails the local record keeps its pending state and `last
 app returns to Home with "Result saved on this device. Sync pending." Otherwise it returns to
 Home with "Result saved.".
 
-Detection-box overlays are drawn over the decoded Result photo: normalized (0..1)
-source-photo boxes from `DetectionOverlayMapper` (the same target-class allowlist as the
-assessment engine; blocked face/animal/unknown classes never produce boxes; no labels or
-confidence values carried) are mapped through the `ContentScale.Crop` scale/offset in a
+Detection-box overlays are drawn over the decoded Result photo via the shared
+`features/result/DetectionBoxOverlay.kt` composable: normalized (0..1) source-photo boxes
+from `DetectionOverlayMapper` (the same target-class allowlist as the assessment engine;
+blocked face/animal/unknown classes never produce boxes; no labels or confidence values
+carried) are mapped through the `ContentScale.Crop` scale/offset in a
 `Canvas(Modifier.matchParentSize())` clipped to the photo's 16dp shape. Each box is a 2dp
 stroke in the assessment severity colour (`severe` / `moderate` / `minor`, `inkMuted` for
-inconclusive or absent severity) over a 1dp `surface` halo (a 4dp halo stroke drawn
-beneath) — no labels on boxes, no confidence numbers. Overlays stay UI-only in
-`ResultUiState.boxes`, are never persisted or synced, and are cleared on error or blocked
-paths. Live captures with `assessment == null` show the honest "Assessment unavailable"
+inconclusive or absent severity) over a `surface` halo (a 4dp halo stroke drawn beneath) —
+no labels on boxes, no confidence numbers. On Save, `ResultViewModel` passes
+`ResultUiState.boxes` in `SaveResultRequest`; `RecordRepository.saveResult` encodes them with
+`DetectionOverlayCodec.encodeDetectionOverlays` into `scan_records.detectionBoxes` (Room
+schema v3, `MIGRATION_2_3` adds the TEXT column) so Record detail can redraw them after
+Save/restart. Boxes are local-only and are never uploaded or synced to Firestore. Overlays
+are cleared on error or blocked paths. Live captures with `assessment == null` show the honest "Assessment unavailable"
 state, while parameterless previews cover populated (moderate severity, badges, metrics,
 note, score 8 with comment), no-assessment, assessing, error, and no-target results. The
 Result screen never uses green, never labels a no-detection result "safe" / "passed" / "OK",
@@ -343,8 +348,13 @@ text (and "Not yet on the server." accompanies Pending). The scrollable 16dp-pad
 
 - **Local photo area** at 4:3 (16dp radius, `surface` fill, 1dp `line` border) — decoded from
   `photoPath` via `resolveLocalPhotoFile` (accepts the `file://` URI stored in Room and raw
-  paths; `WorkerViewModel.openRecord` overlays the local Room `photoPath` onto synced
-  Firestore-only records so the private photo still displays). Neutral placeholder with the
+  paths; `WorkerViewModel.openRecord` overlays the local Room `photoPath` and local
+  `detectionBoxes` onto synced Firestore-only records so the private photo and its
+  local-only boxes still display). When the bitmap decodes and `record.boxes` is non-empty,
+  the shared `DetectionBoxOverlay` redraws the persisted boxes over the photo with the same
+  severity-coloured styling as Result (4dp `surface` halo + 2dp severity stroke under
+  `ContentScale.Crop`, no labels/confidence); deleted/missing photos show only their
+  placeholder with no boxes. Neutral placeholder with the
   Camera glyph and copy, in priority order: `photoDeleted` or a present `photoPath` whose file
   is missing/undecodable → "Photo removed from this device." / "The scan record is still
   saved."; `hasPhoto` set without a local path → "Photo is not available on this device." /
@@ -363,7 +373,9 @@ text (and "Not yet on the server." accompanies Pending). The scrollable 16dp-pad
   "No damage detected in this photo." / "No waste detected in this photo." for `NO_*` statuses,
   "Visible condition recorded" when severity exists without a status, else "Assessment not
   recorded". Severity chip only when severity is present (Inconclusive is neutral); otherwise
-  "No severity assessment recorded." in `meta`.
+  "No severity assessment recorded." in `meta`. When a scan mode was recorded, a muted
+  `CanalGuardMetaText` "Scan mode: Damage" / "Scan mode: Waste" appears directly below the
+  severity chip near the verdict.
 - **Metric tiles** in one row (12dp gap): Detections and Coverage, using the shared
   `formatCoveragePercent` / `coverageContentDescription` formatting (`<0.1%` and one decimal
   below 10%, whole percent above, "—" when absent), with localized content descriptions
@@ -371,15 +383,19 @@ text (and "Not yet on the server." accompanies Pending). The scrollable 16dp-pad
 - **Recommendation** section (`body`, "No recommendation recorded." when absent).
 - **Worker note** in a `surface` card ("No note was added." when blank) plus the immutable-record
   copy "Records cannot be edited. Scan again to add a correction."
-- **Meta block** in `caption` 12: Timestamp, Canal ID, optional Scan mode and Schema version,
-  Model version, App version, Record ID, and severe "Last error: …" when sync failed.
+- **Meta block** in `caption` 12: Timestamp, Canal ID, optional Schema version, Model version,
+  App version, Record ID, and severe "Last error: …" when sync failed. (The scan mode is shown
+  near the verdict, not repeated here.)
 
 `features/records/RecordRepository.kt` reads Firestore `inspections` (nested `assessment` with
 top-level fallbacks) into `ScanRecord`, reads Room `scan_records` best-effort, and merges the
 two: remote-only rows are preserved, local rows overlay matching remote ids with the local
-photo path/has-photo flag, assessment fields, sync state, and `lastError` (remote non-blank
-fallbacks fill local gaps), and local-only pending/failed records are appended newest-first
-with the shared id tie-break. On a remote failure, non-empty local rows are returned as a
+photo path/has-photo flag, local detection boxes (decoded from `scan_records.detectionBoxes`
+when non-empty, falling back to remote boxes), assessment fields, sync state, and `lastError`
+(remote non-blank fallbacks fill local gaps), and local-only pending/failed records are
+appended newest-first with the shared id tie-break. Normalized boxes live only in Room
+(`scan_records.detectionBoxes` compact text via `DetectionOverlayCodec`, schema v3 +
+`MIGRATION_2_3`); Firestore payloads/rules are unchanged and never carry boxes. On a remote failure, non-empty local rows are returned as a
 cache fallback (`fromCache = true`); otherwise the load error surfaces as before. Because
 merged rows already carry the local `photoPath`, the Records list/detail can display local
 photos directly (`openRecord` still overlays the local Room `photoPath` as a best-effort

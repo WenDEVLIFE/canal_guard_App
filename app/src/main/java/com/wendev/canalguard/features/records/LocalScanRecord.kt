@@ -45,6 +45,7 @@ data class LocalScanRecordEntity(
     val createdAtMillis: Long,
     val syncState: String = "pending",
     val lastError: String? = null,
+    val detectionBoxes: String? = null,
 )
 
 @Dao
@@ -113,7 +114,7 @@ interface CachedAssignmentDao {
 
 @Database(
     entities = [LocalScanRecordEntity::class, CachedAssignmentEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class CanalGuardDatabase : RoomDatabase() {
@@ -151,6 +152,14 @@ abstract class CanalGuardDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `scan_records` ADD COLUMN `detectionBoxes` TEXT",
+                )
+            }
+        }
+
         @Volatile
         private var instance: CanalGuardDatabase? = null
 
@@ -161,7 +170,7 @@ abstract class CanalGuardDatabase : RoomDatabase() {
                     CanalGuardDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

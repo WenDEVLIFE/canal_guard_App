@@ -11,6 +11,9 @@ import com.wendev.canalguard.features.records.LocalPhotoStore
 import com.wendev.canalguard.features.records.LocalRecordStore
 import com.wendev.canalguard.features.records.LocalScanRecordEntity
 import com.wendev.canalguard.features.result.AssessmentResult
+import com.wendev.canalguard.features.result.DetectionOverlay
+import com.wendev.canalguard.features.result.decodeDetectionOverlays
+import com.wendev.canalguard.features.result.encodeDetectionOverlays
 import com.wendev.canalguard.firebase.retryOnFirestorePermissionDenied
 import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.components.SeverityLevel
@@ -50,6 +53,7 @@ data class ScanRecord(
     val recommendation: String?,
     val syncState: RecordSyncState,
     val lastError: String?,
+    val boxes: List<DetectionOverlay> = emptyList(),
 ) {
     val displayCanalName: String
         get() = canalName.ifBlank {
@@ -74,6 +78,7 @@ data class SaveResultRequest(
     val note: String,
     val feedbackScore: Int?,
     val feedbackComment: String?,
+    val boxes: List<DetectionOverlay> = emptyList(),
 )
 
 sealed interface SaveResultOutcome {
@@ -131,7 +136,11 @@ class RecordRepository(
         val store = localRecordStore ?: return record
         val local = runCatching { store.record(record.id) }.getOrNull() ?: return record
         val localPhotoPath = local.photoPath?.takeIf { it.isNotBlank() } ?: return record
-        return record.copy(photoPath = localPhotoPath, hasPhoto = true)
+        return record.copy(
+            photoPath = localPhotoPath,
+            hasPhoto = true,
+            boxes = record.boxes.ifEmpty { decodeDetectionOverlays(local.detectionBoxes) },
+        )
     }
 
     /**
@@ -209,6 +218,7 @@ class RecordRepository(
             createdAtMillis = System.currentTimeMillis(),
             syncState = "pending",
             lastError = null,
+            detectionBoxes = encodeDetectionOverlays(request.boxes),
         )
 
         var finalRecord = record
@@ -333,6 +343,7 @@ internal fun LocalScanRecordEntity.toScanRecord(workerUid: String?): ScanRecord 
     recommendation = recommendation,
     syncState = parseLocalSyncState(syncState),
     lastError = lastError,
+    boxes = decodeDetectionOverlays(detectionBoxes),
 )
 
 internal fun mergeScanRecords(
@@ -381,6 +392,7 @@ private fun mergeLocalWithRemote(local: ScanRecord, remote: ScanRecord): ScanRec
     recommendation = local.recommendation?.takeIf { it.isNotBlank() } ?: remote.recommendation,
     syncState = local.syncState,
     lastError = local.lastError,
+    boxes = local.boxes.ifEmpty { remote.boxes },
 )
 
 private fun parseLocalSyncState(raw: String?): RecordSyncState = when (raw?.trim()?.lowercase()) {

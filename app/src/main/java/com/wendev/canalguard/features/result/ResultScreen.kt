@@ -2,7 +2,6 @@ package com.wendev.canalguard.features.result
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,10 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +68,6 @@ import io.github.wolfeleo2.solaricons.SolarIcons
 import io.github.wolfeleo2.solaricons.core.SolarIcon
 import io.github.wolfeleo2.solaricons.linear.Camera
 import io.github.wolfeleo2.solaricons.linear.DocumentText
-import kotlin.math.max
 
 /**
  * Result & assessment display: photo preview (45% of the available viewport),
@@ -232,12 +227,6 @@ private fun ResultPhotoArea(
         val path = photoPath?.takeIf { it.isNotBlank() } ?: return@remember null
         runCatching { decodeSampledBitmap(path, targetWidthPx, targetHeightPx) }.getOrNull()
     }
-    val strokeColor = when (severity) {
-        SeverityLevel.Severe -> colors.severe
-        SeverityLevel.Moderate -> colors.moderate
-        SeverityLevel.Minor -> colors.minor
-        SeverityLevel.Inconclusive, null -> colors.inkMuted
-    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -255,40 +244,13 @@ private fun ResultPhotoArea(
                 modifier = Modifier.fillMaxSize(),
             )
             if (boxes.isNotEmpty()) {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    val scale = max(
-                        size.width / photo.width.toFloat(),
-                        size.height / photo.height.toFloat(),
-                    )
-                    val displayedWidth = photo.width.toFloat() * scale
-                    val displayedHeight = photo.height.toFloat() * scale
-                    val offsetX = (size.width - displayedWidth) / 2f
-                    val offsetY = (size.height - displayedHeight) / 2f
-                    boxes.forEach { box ->
-                        val left = offsetX + box.left * displayedWidth
-                        val top = offsetY + box.top * displayedHeight
-                        val right = offsetX + box.right * displayedWidth
-                        val bottom = offsetY + box.bottom * displayedHeight
-                        val boxWidth = right - left
-                        val boxHeight = bottom - top
-                        if (boxWidth > 0f && boxHeight > 0f) {
-                            val topLeft = Offset(left, top)
-                            val boxSize = Size(boxWidth, boxHeight)
-                            drawRect(
-                                color = colors.surface,
-                                topLeft = topLeft,
-                                size = boxSize,
-                                style = Stroke(width = 4.dp.toPx()),
-                            )
-                            drawRect(
-                                color = strokeColor,
-                                topLeft = topLeft,
-                                size = boxSize,
-                                style = Stroke(width = 2.dp.toPx()),
-                            )
-                        }
-                    }
-                }
+                DetectionBoxOverlay(
+                    imageWidth = photo.width,
+                    imageHeight = photo.height,
+                    boxes = boxes,
+                    severity = severity,
+                    modifier = Modifier.matchParentSize(),
+                )
             }
         } else {
             val hasPath = !photoPath.isNullOrBlank()

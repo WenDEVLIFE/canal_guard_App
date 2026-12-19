@@ -37,6 +37,7 @@ class InspectionPayloadTest {
         createdAtMillis = 1_700_000_000_000L,
         syncState = "pending",
         lastError = null,
+        detectionBoxes = "0.1,0.2,0.3,0.4",
     )
 
     private fun wasteRecord(): LocalScanRecordEntity = damageRecord().copy(
@@ -127,6 +128,30 @@ class InspectionPayloadTest {
         assertFalse(assessment.containsKey("boxes"))
         assertTrue(
             assessment.values.filterIsInstance<String>().none { it.contains("file://") },
+        )
+    }
+
+    @Test
+    fun detectionBoxes_areNeverIncludedInPayload() {
+        val record = damageRecord()
+        val fields = buildInspectionFields(record, "worker-uid")
+        val assessment = fields["assessment"] as Map<*, *>
+
+        assertFalse(fields.containsKey("boxes"))
+        assertFalse(fields.containsKey("detection_boxes"))
+        assertFalse(fields.containsKey("detectionBoxes"))
+        assertFalse(assessment.containsKey("boxes"))
+        assertFalse(assessment.containsKey("detection_boxes"))
+        assertFalse(assessment.containsKey("detectionBoxes"))
+        assertTrue(
+            fields.values.filterIsInstance<String>().none {
+                it == record.detectionBoxes || it.contains(record.detectionBoxes!!)
+            },
+        )
+        assertTrue(
+            assessment.values.filterIsInstance<String>().none {
+                it == record.detectionBoxes || it.contains(record.detectionBoxes!!)
+            },
         )
     }
 

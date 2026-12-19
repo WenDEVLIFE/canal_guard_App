@@ -1,6 +1,7 @@
 package com.wendev.canalguard.repository
 
 import com.wendev.canalguard.features.records.LocalScanRecordEntity
+import com.wendev.canalguard.features.result.DetectionOverlay
 import com.wendev.canalguard.ui.components.DetectionMode
 import com.wendev.canalguard.ui.components.SeverityLevel
 import org.junit.Assert.assertEquals
@@ -36,6 +37,7 @@ class RecordMergeTest {
         createdAtMillis: Long = 2_000L,
         syncState: String = "pending",
         lastError: String? = null,
+        detectionBoxes: String? = null,
     ): LocalScanRecordEntity = LocalScanRecordEntity(
         id = id,
         assignmentId = assignmentId,
@@ -61,6 +63,7 @@ class RecordMergeTest {
         createdAtMillis = createdAtMillis,
         syncState = syncState,
         lastError = lastError,
+        detectionBoxes = detectionBoxes,
     )
 
     private fun remoteRecord(
@@ -85,6 +88,7 @@ class RecordMergeTest {
         recommendation: String? = "Remote recommendation",
         syncState: RecordSyncState = RecordSyncState.Synced,
         lastError: String? = null,
+        boxes: List<DetectionOverlay> = emptyList(),
     ): ScanRecord = ScanRecord(
         id = id,
         canalId = canalId,
@@ -107,6 +111,7 @@ class RecordMergeTest {
         recommendation = recommendation,
         syncState = syncState,
         lastError = lastError,
+        boxes = boxes,
     )
 
     @Test
@@ -390,5 +395,52 @@ class RecordMergeTest {
             listOf("local-1"),
             mergeScanRecords(emptyList(), listOf(local), "worker-uid").map { it.id },
         )
+    }
+
+    @Test
+    fun toScanRecord_decodesDetectionBoxes() {
+        val entity = localEntity(
+            detectionBoxes = "0.1,0.2,0.3,0.4;0.5,0.6,0.9,0.95",
+        )
+
+        val record = entity.toScanRecord("worker-uid")
+
+        assertEquals(
+            listOf(
+                DetectionOverlay(left = 0.1f, top = 0.2f, right = 0.3f, bottom = 0.4f),
+                DetectionOverlay(left = 0.5f, top = 0.6f, right = 0.9f, bottom = 0.95f),
+            ),
+            record.boxes,
+        )
+        assertTrue(localEntity(detectionBoxes = null).toScanRecord("worker-uid").boxes.isEmpty())
+        assertTrue(localEntity(detectionBoxes = "malformed").toScanRecord("worker-uid").boxes.isEmpty())
+    }
+
+    @Test
+    fun mergeScanRecords_keepsLocalBoxesWhenPresent() {
+        val remoteBoxes = listOf(DetectionOverlay(0.1f, 0.1f, 0.2f, 0.2f))
+        val remote = remoteRecord(id = "shared", boxes = remoteBoxes)
+        val local = localEntity(
+            id = "shared",
+            detectionBoxes = "0.3,0.4,0.5,0.6",
+        )
+
+        val result = mergeScanRecords(listOf(remote), listOf(local), "worker-uid").single()
+
+        assertEquals(
+            listOf(DetectionOverlay(left = 0.3f, top = 0.4f, right = 0.5f, bottom = 0.6f)),
+            result.boxes,
+        )
+    }
+
+    @Test
+    fun mergeScanRecords_fallsBackToRemoteBoxesWhenLocalBoxesEmpty() {
+        val remoteBoxes = listOf(DetectionOverlay(0.1f, 0.1f, 0.2f, 0.2f))
+        val remote = remoteRecord(id = "shared", boxes = remoteBoxes)
+        val local = localEntity(id = "shared", detectionBoxes = null)
+
+        val result = mergeScanRecords(listOf(remote), listOf(local), "worker-uid").single()
+
+        assertEquals(remoteBoxes, result.boxes)
     }
 }
